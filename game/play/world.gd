@@ -3,17 +3,24 @@ extends Control
 ## Drag monsters onto stations, drag food and the ball onto monsters, tap things.
 ## Every rule lives in sim/; this file only turns pointer input into those calls.
 
-const FIELD := Rect2(125, 410, 290, 280)
-const FOOD_RECT := Rect2(398, 803, 62, 62)
-const BALL_RECT := Rect2(466, 803, 62, 62)
+const BASE_W := 540.0
+const BASE_H := 960.0
+# Layout: the garden is BASE_H tall and as wide as the screen allows (at least
+# BASE_W). Everything horizontal is derived from W in _layout().
+var W := BASE_W
+var K := 1.0
+var FIELD := Rect2(125, 410, 290, 280)
+var FOOD_RECT := Rect2(398, 803, 62, 62)
+var BALL_RECT := Rect2(466, 803, 62, 62)
+var HEAP := Vector2(270, 300)
+var STARTER_X := [160.0, 270.0, 380.0]
+var prop_pos := {}
 const CARD_Y := 795.0
-const HEAP := Vector2(270, 300)
 const WARN := Color(1.0, 0.6, 0.5)
 const GOOD := Color(0.65, 0.9, 0.65)
 const DIM := Color(0.8, 0.8, 0.83)
 const SQUEAKS := ["meep!", "bwip!", "nyeh!", "pwee!", "blorp!", "eep!"]
 const BOND_WORDS := ["wary", "warming up", "friendly", "close", "devoted"]
-const STARTER_X := [160.0, 270.0, 380.0]
 # id: [position, tap radius, label, hint]
 const PROPS := {
 	"grove": [Vector2(72, 292), 46.0, "Memorial Grove", ""],
@@ -75,11 +82,13 @@ func _ready() -> void:
 	panel_box.set_border_width_all(2)
 	panel_box.border_color = Color(1, 1, 1, 0.25)
 	theme.set_stylebox("panel", "PanelContainer", panel_box)
+	for id in PROPS:
+		prop_pos[id] = PROPS[id][0]
 	actors = Node2D.new()
 	actors.y_sort_enabled = true
 	add_child(actors)
 	for id in PROPS:
-		actors.add_child(Prop.new(id, PROPS[id][0], _paint_prop))
+		actors.add_child(Prop.new(id, prop_pos[id], _paint_prop))
 	actors.add_child(Prop.new("starter", Vector2(270, 600), _paint_prop))
 	add_child(Painter.new(_paint_hud))
 	end_btn = Button.new()
@@ -89,6 +98,8 @@ func _ready() -> void:
 	end_btn.pressed.connect(_end_day)
 	add_child(end_btn)
 	add_child(Painter.new(_paint_fx))
+	get_viewport().size_changed.connect(_layout)
+	_layout()
 	starter_order = Data.FAMILIES.keys()
 	starter_order.shuffle()
 	_sync()
@@ -129,6 +140,34 @@ func _process(d: float) -> void:
 
 
 # --- helpers ---------------------------------------------------------------
+
+## Fits the garden to the screen: full width, BASE_H tall, centred vertically on
+## screens taller than 9:16. Called at start and whenever the screen changes
+## (rotation, folding).
+func _layout() -> void:
+	var view := get_viewport_rect().size
+	var old_k := K
+	W = maxf(BASE_W, view.x)
+	K = W / BASE_W
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	position = Vector2(0, maxf(0.0, (view.y - BASE_H) / 2.0))
+	size = Vector2(W, BASE_H)
+	FIELD = Rect2(125.0 * K, 410, 290.0 * K, 280)
+	HEAP = Vector2(W / 2.0, 300)
+	FOOD_RECT = Rect2(W - 142.0, 803, 62, 62)
+	BALL_RECT = Rect2(W - 74.0, 803, 62, 62)
+	STARTER_X = [W / 2.0 - 110.0, W / 2.0, W / 2.0 + 110.0]
+	end_btn.position = Vector2(W - 142.0, 878)
+	for id in PROPS:
+		prop_pos[id] = Vector2(PROPS[id][0].x * K, PROPS[id][0].y)
+	for node in actors.get_children():
+		if node is Prop:
+			node.position = Vector2(W / 2.0, 600) if node.id == "starter" else prop_pos[node.id]
+		elif node is Creature:
+			node.bounds = FIELD
+			node.position.x *= K / old_k
+			node.target.x *= K / old_k
+			node.anchor.x *= K / old_k
 
 func _toast(text: String, secs := 4.5) -> void:
 	toast = text
@@ -176,7 +215,7 @@ func _creature_at(p: Vector2, exclude: Creature = null) -> Creature:
 
 func _prop_at(p: Vector2) -> String:
 	for id in PROPS:
-		if p.distance_to(PROPS[id][0] + Vector2(0, -22)) < PROPS[id][1]:
+		if p.distance_to(prop_pos[id] + Vector2(0, -22)) < PROPS[id][1]:
 			return id
 	return ""
 
@@ -343,7 +382,7 @@ func _give(c: Creature, item: String) -> void:
 func _drop(c: Creature, prop: String) -> void:
 	var mon := c.mon
 	var s: Dictionary = Game.state
-	var at: Vector2 = PROPS[prop][0] + Vector2(34.0 if PROPS[prop][0].x < 270.0 else -34.0, 12)
+	var at: Vector2 = prop_pos[prop] + Vector2(34.0 if prop_pos[prop].x < W / 2.0 else -34.0, 12)
 	if prop == "pot":
 		_pot_drop(c)
 	elif c.is_retired():
@@ -367,7 +406,7 @@ func _drop(c: Creature, prop: String) -> void:
 			_why_not(c)
 			return
 		var msg := Garden.forage(s, mon, Game.rng)
-		c.busy("forage", PROPS[prop][0] + Vector2(0, 6), 1.5, _float.bind(at + Vector2(0, -80), msg, GOOD))
+		c.busy("forage", prop_pos[prop] + Vector2(0, 6), 1.5, _float.bind(at + Vector2(0, -80), msg, GOOD))
 	elif prop == "gate":
 		if Career.can_enter(mon):
 			_cup_panel(mon)
@@ -403,7 +442,7 @@ func _pot_release() -> void:
 	if creatures.has(pot_id):
 		var c: Creature = creatures[pot_id]
 		c.visible = true
-		c.position = Vector2(385, 690)
+		c.position = prop_pos["pot"] + Vector2(0, -78)
 		c.hop(200.0)
 	pot_id = -1
 
@@ -438,7 +477,7 @@ func _tap_nest() -> void:
 		wobble = 0.4
 		if crack >= 3:
 			crack = 0
-			_hatch(Game.hatch(s["eggs"][0]), PROPS["nest"][0] + Vector2(0, -70))
+			_hatch(Game.hatch(s["eggs"][0]), prop_pos["nest"] + Vector2(0, -70))
 
 
 func _hatch(mon: Dictionary, at: Vector2) -> void:
@@ -468,15 +507,15 @@ func _end_day() -> void:
 # --- drawing ---------------------------------------------------------------
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 540, 330), Color(0.6, 0.83, 0.95))
-	draw_circle(Vector2(450, 110), 34.0, Color(1.0, 0.93, 0.6))
+	draw_rect(Rect2(0, 0, W, 330), Color(0.6, 0.83, 0.95))
+	draw_circle(Vector2(W - 90.0, 110), 34.0, Color(1.0, 0.93, 0.6))
 	for i in 3:
-		var cx := fposmod(t * (6.0 + i * 3.0) + i * 210.0, 700.0) - 80.0
+		var cx := fposmod(t * (6.0 + i * 3.0) + i * 210.0 * K, W + 160.0) - 80.0
 		var cy := 95.0 + i * 38.0
 		for k in 3:
 			Art.blob(self, Vector2(cx + k * 22.0, cy - (6.0 if k == 1 else 0.0)), 24.0, 13.0, Color(1, 1, 1, 0.85), 0.0, TAU, 0.0)
 	Art.blob(self, Vector2(60, 345), 190.0, 90.0, Color(0.42, 0.66, 0.4), PI, TAU, 0.0)
-	Art.blob(self, Vector2(500, 345), 170.0, 70.0, Color(0.42, 0.66, 0.4), PI, TAU, 0.0)
+	Art.blob(self, Vector2(W - 40.0, 345), 170.0, 70.0, Color(0.42, 0.66, 0.4), PI, TAU, 0.0)
 	# The Great Heap: ancient, steaming, slightly sentient.
 	Art.blob(self, HEAP + Vector2(0, 30), 150.0, 190.0, Color(0.45, 0.33, 0.24), PI, TAU, 3.0)
 	for k in 4:
@@ -497,10 +536,10 @@ func _draw() -> void:
 			Art.blob(self, eye, 13.0, 15.0, Color.WHITE)
 			draw_circle(eye + (pointer - eye).limit_length(260.0) / 260.0 * 6.0, 6.0, Art.INK)
 			draw_rect(Rect2(eye + Vector2(-14, -16), Vector2(28, 9)), Color(0.45, 0.33, 0.24))
-	draw_rect(Rect2(0, 330, 540, 470), Color(0.5, 0.76, 0.4))
-	Art.blob(self, FIELD.get_center(), 190.0, 165.0, Color(0.58, 0.82, 0.46), 0.0, TAU, 0.0)
-	for k in 46:
-		var g := Vector2(15.0 + (k * 97) % 510, 345.0 + (k * 61) % 440)
+	draw_rect(Rect2(0, 330, W, 470), Color(0.5, 0.76, 0.4))
+	Art.blob(self, FIELD.get_center(), 190.0 * K, 165.0, Color(0.58, 0.82, 0.46), 0.0, TAU, 0.0)
+	for k in int(46.0 * K):
+		var g := Vector2(15.0 + (k * 97) % int(W - 30.0), 345.0 + (k * 61) % 440)
 		draw_line(g, g + Vector2(-3, -7), Color(0.36, 0.62, 0.3), 2.0)
 		draw_line(g, g + Vector2(3, -7), Color(0.36, 0.62, 0.3), 2.0)
 		if k % 5 == 0:
@@ -520,7 +559,7 @@ func _paint_prop(ci: Prop, id: String) -> void:
 	if id == "starter":
 		if not s["starter_done"]:
 			for i in 3:
-				Art.egg(ci, Vector2(STARTER_X[i] - 270.0, 0), 1.7, sin(t * 3.0 + i * 2.0) * 0.08)
+				Art.egg(ci, Vector2(STARTER_X[i] - W / 2.0, 0), 1.7, sin(t * 3.0 + i * 2.0) * 0.08)
 		return
 	Art.blob(ci, Vector2(0, 2), 36.0, 8.0, Color(0, 0, 0, 0.14), 0.0, TAU, 0.0)
 	match id:
@@ -619,7 +658,7 @@ func _bar(ci: CanvasItem, rect: Rect2, frac: float, col: Color) -> void:
 
 func _paint_hud(ci: Painter) -> void:
 	var s: Dictionary = Game.state
-	ci.draw_rect(Rect2(0, 0, 540, 54), Color(0.13, 0.12, 0.16, 0.92))
+	ci.draw_rect(Rect2(0, 0, W, 54), Color(0.13, 0.12, 0.16, 0.92))
 	Art.text(ci, Vector2(12, 24), "Day %d" % s["day"], 18, Color.WHITE, false)
 	Art.text(ci, Vector2(12, 44), "Renown: %s" % Renown.title(s["renown"]), 13, DIM, false)
 	var x := 150.0
@@ -628,8 +667,8 @@ func _paint_hud(ci: Painter) -> void:
 		ci.draw_arc(Vector2(x, 20), 8.0, 0.0, TAU, 16, Art.INK, 2.0, true)
 		Art.text(ci, Vector2(x + 14.0, 26), str(item[1]), 17, Color.WHITE, false)
 		Art.text(ci, Vector2(x - 8.0, 46), item[0], 11, DIM, false)
-		x += 98.0
-	ci.draw_rect(Rect2(0, CARD_Y, 540, 165), Color(0.13, 0.12, 0.16, 0.95))
+		x += 98.0 * (W - 150.0) / 390.0
+	ci.draw_rect(Rect2(0, CARD_Y, W, 165), Color(0.13, 0.12, 0.16, 0.95))
 	# Tray: drag these onto a monster.
 	for rect: Rect2 in [FOOD_RECT, BALL_RECT]:
 		ci.draw_rect(rect, Color(1, 1, 1, 0.1))
@@ -681,7 +720,7 @@ func _paint_fx(ci: Painter) -> void:
 	for p in processions:
 		# A tiny procession carries the loser to the Heap, halo wobbling.
 		var k: float = p["p"]
-		var at: Vector2 = Vector2(430, 440).lerp(HEAP + Vector2(0, -30), k) + Vector2(0, sin(k * 60.0) * 3.0)
+		var at: Vector2 = Vector2(430.0 * K, 440).lerp(HEAP + Vector2(0, -30), k) + Vector2(0, sin(k * 60.0) * 3.0)
 		for i in 3:
 			var foot := at + Vector2(-22.0 + i * 22.0, 0)
 			ci.draw_line(foot + Vector2(-3, 0), foot + Vector2(-3.0 + sin(t * 14.0 + i) * 3.0, 9), Art.INK, 2.0)
@@ -695,19 +734,19 @@ func _paint_fx(ci: Painter) -> void:
 		col.a = clampf(f["t"] / 0.5, 0.0, 1.0)
 		var w := ThemeDB.fallback_font.get_string_size(f["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		var pos: Vector2 = f["pos"]
-		pos.x = clampf(pos.x, w / 2.0 + 6.0, 534.0 - w / 2.0)
+		pos.x = clampf(pos.x, w / 2.0 + 6.0, W - 6.0 - w / 2.0)
 		Art.text(ci, pos, f["text"], 14, col, true, Color(0.1, 0.1, 0.12, col.a))
 	if toast_t > 0.0 and modal == null:
-		var lines: int = ThemeDB.fallback_font.get_multiline_string_size(toast, HORIZONTAL_ALIGNMENT_CENTER, 500, 15).y / 20.0
-		var box := Rect2(10, 62, 520, 22.0 * maxi(1, lines) + 14.0)
+		var lines: int = ThemeDB.fallback_font.get_multiline_string_size(toast, HORIZONTAL_ALIGNMENT_CENTER, W - 40.0, 15).y / 20.0
+		var box := Rect2(10, 62, W - 20.0, 22.0 * maxi(1, lines) + 14.0)
 		ci.draw_rect(box, Color(0.13, 0.12, 0.16, 0.9 * minf(1.0, toast_t * 2.0)))
-		ci.draw_multiline_string(ThemeDB.fallback_font, Vector2(20, 84), toast, HORIZONTAL_ALIGNMENT_CENTER, 500, 15, -1, Color(1, 1, 1, minf(1.0, toast_t * 2.0)))
+		ci.draw_multiline_string(ThemeDB.fallback_font, Vector2(20, 84), toast, HORIZONTAL_ALIGNMENT_CENTER, W - 40.0, 15, -1, Color(1, 1, 1, minf(1.0, toast_t * 2.0)))
 	if night > 0.0:
 		var a := sin((2.0 - night) / 2.0 * PI)
-		ci.draw_rect(Rect2(0, 0, 540, 960), Color(0.06, 0.06, 0.16, a * 0.95))
-		ci.draw_circle(Vector2(270, 360), 44.0, Color(1.0, 0.97, 0.8, a))
-		ci.draw_circle(Vector2(288, 348), 38.0, Color(0.06, 0.06, 0.16, a))
-		Art.text(ci, Vector2(270, 470), "Day %d" % Game.state["day"], 34, Color(1, 1, 1, a))
+		ci.draw_rect(Rect2(0, 0, W, 960), Color(0.06, 0.06, 0.16, a * 0.95))
+		ci.draw_circle(Vector2(W / 2.0, 360), 44.0, Color(1.0, 0.97, 0.8, a))
+		ci.draw_circle(Vector2(W / 2.0 + 18.0, 348), 38.0, Color(0.06, 0.06, 0.16, a))
+		Art.text(ci, Vector2(W / 2.0, 470), "Day %d" % Game.state["day"], 34, Color(1, 1, 1, a))
 
 
 # --- panels ----------------------------------------------------------------
@@ -1113,7 +1152,7 @@ func _smoke() -> void:
 	_press(Vector2(STARTER_X[1], 570))
 	var first: Creature = creatures.values()[0]
 	await _shot("02_hatched", 0.8)
-	_drag(first, PROPS["sprint_track"][0] + Vector2(0, -22))
+	_drag(first, prop_pos["sprint_track"] + Vector2(0, -22))
 	await _shot("03_dragging", 0.1)
 	_release(pointer)
 	await _shot("04_training", 0.7)
@@ -1179,9 +1218,9 @@ func _smoke() -> void:
 	_grove_panel()
 	await _shot("20_grove")
 	_close_modal()
-	_drag(first, PROPS["pot"][0] + Vector2(0, -22))
+	_drag(first, prop_pos["pot"] + Vector2(0, -22))
 	_release(pointer)
-	_drag(others[0], PROPS["pot"][0] + Vector2(0, -22))
+	_drag(others[0], prop_pos["pot"] + Vector2(0, -22))
 	_release(pointer)
 	await _shot("21_fusion")
 	modal.find_children("", "Button", true, false)[2].pressed.emit()
