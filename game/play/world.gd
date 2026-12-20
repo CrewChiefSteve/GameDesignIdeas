@@ -5,17 +5,21 @@ extends Control
 
 const BASE_W := 540.0
 const BASE_H := 960.0
-# Layout: the garden is BASE_H tall and as wide as the screen allows (at least
-# BASE_W). Everything horizontal is derived from W in _layout().
+# Layout: the garden fills the screen, never smaller than BASE_W x BASE_H.
+# Positions are authored for the base size and spread by K (across) and KY
+# (down) in _layout(); art keeps its size.
 var W := BASE_W
+var H := BASE_H
 var K := 1.0
+var KY := 1.0
+var CARD_Y := 795.0
+var HORIZON := 330.0
 var FIELD := Rect2(125, 410, 290, 280)
 var FOOD_RECT := Rect2(398, 803, 62, 62)
 var BALL_RECT := Rect2(466, 803, 62, 62)
 var HEAP := Vector2(270, 300)
 var STARTER_X := [160.0, 270.0, 380.0]
 var prop_pos := {}
-const CARD_Y := 795.0
 const WARN := Color(1.0, 0.6, 0.5)
 const GOOD := Color(0.65, 0.9, 0.65)
 const DIM := Color(0.8, 0.8, 0.83)
@@ -141,33 +145,39 @@ func _process(d: float) -> void:
 
 # --- helpers ---------------------------------------------------------------
 
-## Fits the garden to the screen: full width, BASE_H tall, centred vertically on
-## screens taller than 9:16. Called at start and whenever the screen changes
-## (rotation, folding).
+## Fits the garden to the screen and re-places everything. Called at start and
+## whenever the screen changes (rotation, folding).
 func _layout() -> void:
 	var view := get_viewport_rect().size
 	var old_k := K
+	var old_ky := KY
 	W = maxf(BASE_W, view.x)
+	H = maxf(BASE_H, view.y)
 	K = W / BASE_W
+	CARD_Y = H - 165.0
+	KY = CARD_Y / 795.0
+	HORIZON = 330.0 * KY
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
-	position = Vector2(0, maxf(0.0, (view.y - BASE_H) / 2.0))
-	size = Vector2(W, BASE_H)
-	FIELD = Rect2(125.0 * K, 410, 290.0 * K, 280)
-	HEAP = Vector2(W / 2.0, 300)
-	FOOD_RECT = Rect2(W - 142.0, 803, 62, 62)
-	BALL_RECT = Rect2(W - 74.0, 803, 62, 62)
+	position = Vector2.ZERO
+	size = Vector2(W, H)
+	FIELD = Rect2(125.0 * K, 410.0 * KY, 290.0 * K, 280.0 * KY)
+	HEAP = Vector2(W / 2.0, HORIZON - 30.0)
+	FOOD_RECT = Rect2(W - 142.0, CARD_Y + 8.0, 62, 62)
+	BALL_RECT = Rect2(W - 74.0, CARD_Y + 8.0, 62, 62)
 	STARTER_X = [W / 2.0 - 110.0, W / 2.0, W / 2.0 + 110.0]
-	end_btn.position = Vector2(W - 142.0, 878)
+	end_btn.position = Vector2(W - 142.0, CARD_Y + 83.0)
 	for id in PROPS:
-		prop_pos[id] = Vector2(PROPS[id][0].x * K, PROPS[id][0].y)
+		prop_pos[id] = PROPS[id][0] * Vector2(K, KY)
+	var grow := Vector2(K / old_k, KY / old_ky)
 	for node in actors.get_children():
 		if node is Prop:
-			node.position = Vector2(W / 2.0, 600) if node.id == "starter" else prop_pos[node.id]
+			node.position = Vector2(W / 2.0, 600.0 * KY) if node.id == "starter" else prop_pos[node.id]
 		elif node is Creature:
 			node.bounds = FIELD
-			node.position.x *= K / old_k
-			node.target.x *= K / old_k
-			node.anchor.x *= K / old_k
+			node.position *= grow
+			node.target *= grow
+			node.anchor *= grow
+
 
 func _toast(text: String, secs := 4.5) -> void:
 	toast = text
@@ -274,7 +284,7 @@ func _press(p: Vector2) -> void:
 	dragging = false
 	if not Game.state["starter_done"]:
 		for i in 3:
-			if Rect2(STARTER_X[i] - 40.0, 520, 80, 100).has_point(p):
+			if Rect2(STARTER_X[i] - 40.0, 600.0 * KY - 80.0, 80, 100).has_point(p):
 				_pick_starter(i)
 		return
 	if FOOD_RECT.has_point(p):
@@ -492,7 +502,7 @@ func _hatch(mon: Dictionary, at: Vector2) -> void:
 
 func _pick_starter(i: int) -> void:
 	var mon := Game.pick_starter(starter_order[i])
-	_hatch(mon, Vector2(STARTER_X[i], 600))
+	_hatch(mon, Vector2(STARTER_X[i], 600.0 * KY))
 	_toast("Meet %s! Drag it onto a station to train. It gets 3 actions a day. Drag food or the ball onto it too." % Monsters.describe(mon), 9.0)
 
 
@@ -507,15 +517,15 @@ func _end_day() -> void:
 # --- drawing ---------------------------------------------------------------
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, W, 330), Color(0.6, 0.83, 0.95))
-	draw_circle(Vector2(W - 90.0, 110), 34.0, Color(1.0, 0.93, 0.6))
+	draw_rect(Rect2(0, 0, W, HORIZON), Color(0.6, 0.83, 0.95))
+	draw_circle(Vector2(W - 90.0, 110.0 * KY), 34.0, Color(1.0, 0.93, 0.6))
 	for i in 3:
 		var cx := fposmod(t * (6.0 + i * 3.0) + i * 210.0 * K, W + 160.0) - 80.0
-		var cy := 95.0 + i * 38.0
+		var cy := (95.0 + i * 38.0) * KY
 		for k in 3:
 			Art.blob(self, Vector2(cx + k * 22.0, cy - (6.0 if k == 1 else 0.0)), 24.0, 13.0, Color(1, 1, 1, 0.85), 0.0, TAU, 0.0)
-	Art.blob(self, Vector2(60, 345), 190.0, 90.0, Color(0.42, 0.66, 0.4), PI, TAU, 0.0)
-	Art.blob(self, Vector2(W - 40.0, 345), 170.0, 70.0, Color(0.42, 0.66, 0.4), PI, TAU, 0.0)
+	Art.blob(self, Vector2(60, HORIZON + 15.0), 190.0, 90.0, Color(0.42, 0.66, 0.4), PI, TAU, 0.0)
+	Art.blob(self, Vector2(W - 40.0, HORIZON + 15.0), 170.0, 70.0, Color(0.42, 0.66, 0.4), PI, TAU, 0.0)
 	# The Great Heap: ancient, steaming, slightly sentient.
 	Art.blob(self, HEAP + Vector2(0, 30), 150.0, 190.0, Color(0.45, 0.33, 0.24), PI, TAU, 3.0)
 	for k in 4:
@@ -536,10 +546,10 @@ func _draw() -> void:
 			Art.blob(self, eye, 13.0, 15.0, Color.WHITE)
 			draw_circle(eye + (pointer - eye).limit_length(260.0) / 260.0 * 6.0, 6.0, Art.INK)
 			draw_rect(Rect2(eye + Vector2(-14, -16), Vector2(28, 9)), Color(0.45, 0.33, 0.24))
-	draw_rect(Rect2(0, 330, W, 470), Color(0.5, 0.76, 0.4))
-	Art.blob(self, FIELD.get_center(), 190.0 * K, 165.0, Color(0.58, 0.82, 0.46), 0.0, TAU, 0.0)
-	for k in int(46.0 * K):
-		var g := Vector2(15.0 + (k * 97) % int(W - 30.0), 345.0 + (k * 61) % 440)
+	draw_rect(Rect2(0, HORIZON, W, CARD_Y - HORIZON + 5.0), Color(0.5, 0.76, 0.4))
+	Art.blob(self, FIELD.get_center(), 190.0 * K, 165.0 * KY, Color(0.58, 0.82, 0.46), 0.0, TAU, 0.0)
+	for k in int(46.0 * K * KY):
+		var g := Vector2(15.0 + (k * 97) % int(W - 30.0), HORIZON + 15.0 + (k * 61) % int(CARD_Y - HORIZON - 25.0))
 		draw_line(g, g + Vector2(-3, -7), Color(0.36, 0.62, 0.3), 2.0)
 		draw_line(g, g + Vector2(3, -7), Color(0.36, 0.62, 0.3), 2.0)
 		if k % 5 == 0:
@@ -677,6 +687,8 @@ func _paint_hud(ci: Painter) -> void:
 	_draw_item(ci, "ball", BALL_RECT.get_center() + Vector2(0, -4))
 	Art.text(ci, FOOD_RECT.get_center() + Vector2(0, 27), "Food %d" % s["food"], 11, DIM)
 	Art.text(ci, BALL_RECT.get_center() + Vector2(0, 27), "Play", 11, DIM)
+	# The rest of the card is authored for a card top of 795.
+	ci.draw_set_transform(Vector2(0, CARD_Y - 795.0))
 	if not creatures.has(selected_id):
 		ci.draw_multiline_string(ThemeDB.fallback_font, Vector2(14, 830), "Drag a monster onto a station to train it.\nDrag food or the ball onto a monster.\nDrag it to the cup gate when it is ready.\nTap anything to see what it does.", HORIZONTAL_ALIGNMENT_LEFT, 370, 15, -1, DIM)
 		return
@@ -720,7 +732,7 @@ func _paint_fx(ci: Painter) -> void:
 	for p in processions:
 		# A tiny procession carries the loser to the Heap, halo wobbling.
 		var k: float = p["p"]
-		var at: Vector2 = Vector2(430.0 * K, 440).lerp(HEAP + Vector2(0, -30), k) + Vector2(0, sin(k * 60.0) * 3.0)
+		var at: Vector2 = Vector2(430.0 * K, 440.0 * KY).lerp(HEAP + Vector2(0, -30), k) + Vector2(0, sin(k * 60.0) * 3.0)
 		for i in 3:
 			var foot := at + Vector2(-22.0 + i * 22.0, 0)
 			ci.draw_line(foot + Vector2(-3, 0), foot + Vector2(-3.0 + sin(t * 14.0 + i) * 3.0, 9), Art.INK, 2.0)
@@ -743,10 +755,10 @@ func _paint_fx(ci: Painter) -> void:
 		ci.draw_multiline_string(ThemeDB.fallback_font, Vector2(20, 84), toast, HORIZONTAL_ALIGNMENT_CENTER, W - 40.0, 15, -1, Color(1, 1, 1, minf(1.0, toast_t * 2.0)))
 	if night > 0.0:
 		var a := sin((2.0 - night) / 2.0 * PI)
-		ci.draw_rect(Rect2(0, 0, W, 960), Color(0.06, 0.06, 0.16, a * 0.95))
-		ci.draw_circle(Vector2(W / 2.0, 360), 44.0, Color(1.0, 0.97, 0.8, a))
-		ci.draw_circle(Vector2(W / 2.0 + 18.0, 348), 38.0, Color(0.06, 0.06, 0.16, a))
-		Art.text(ci, Vector2(W / 2.0, 470), "Day %d" % Game.state["day"], 34, Color(1, 1, 1, a))
+		ci.draw_rect(Rect2(0, 0, W, H), Color(0.06, 0.06, 0.16, a * 0.95))
+		ci.draw_circle(Vector2(W / 2.0, H * 0.375), 44.0, Color(1.0, 0.97, 0.8, a))
+		ci.draw_circle(Vector2(W / 2.0 + 18.0, H * 0.375 - 12.0), 38.0, Color(0.06, 0.06, 0.16, a))
+		Art.text(ci, Vector2(W / 2.0, H * 0.375 + 110.0), "Day %d" % Game.state["day"], 34, Color(1, 1, 1, a))
 
 
 # --- panels ----------------------------------------------------------------
@@ -1149,7 +1161,7 @@ func _smoke() -> void:
 			_shots = a.trim_prefix("--shots=")
 	var s: Dictionary = Game.state
 	await _shot("01_starter")
-	_press(Vector2(STARTER_X[1], 570))
+	_press(Vector2(STARTER_X[1], 600.0 * KY - 30.0))
 	var first: Creature = creatures.values()[0]
 	await _shot("02_hatched", 0.8)
 	_drag(first, prop_pos["sprint_track"] + Vector2(0, -22))
