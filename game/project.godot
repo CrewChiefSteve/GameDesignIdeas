@@ -1,0 +1,29 @@
+; Engine configuration file.
+; Greybox prototype for the Monster Garden roguelite (see ../docs/GDD.md).
+
+config_version=5
+
+[application]
+
+config/name="Monster Garden (greybox)"
+run/main_scene="res://play/world.tscn"
+config/features=PackedStringArray("4.4", "Mobile")
+
+[autoload]
+
+Game="*res://state.gd"
+
+[display]
+
+window/size/viewport_width=540
+window/size/viewport_height=960
+window/size/window_width_override=450
+window/size/window_height_override=800
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/handheld/orientation=1
+
+[rendering]
+
+renderer/rendering_method="mobile"
+environment/defaults/default_clear_color=Color(0.14, 0.15, 0.17, 1)
