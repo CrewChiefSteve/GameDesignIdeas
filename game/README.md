@@ -1,0 +1,84 @@
+# Monster Garden greybox
+
+A playable Godot 4 greybox of the MVP loop in [../docs/GDD.md](../docs/GDD.md): hatch, train in Garden Days, risk a monster in a cup, then advance, retire or lose it to the Heap. Placeholder art, no server, no sound.
+
+## Run it
+
+Needs Godot 4.4 or newer (built and tested on 4.7.2; `brew install --cask godot`).
+
+```bash
+godot --path game
+```
+
+This opens the interactive garden (`play/`). Everything happens on one live screen:
+
+- **Tap** one of the three starter eggs, and tap eggs in the nest three times to crack them.
+- **Drag a monster onto a station** to train it (3 actions a day): heavy bag, long haul, puzzle box, hop course, sprint track. The nap spot rests it and the bush forages.
+- **Drag food or the ball** from the tray onto a monster to feed it or play.
+- **Drag a monster to the cup gate** to see its odds and enter a cup. In a match, tap the track or the Cheer button; in a Brawl you can switch stance mid-fight.
+- **Drag two monsters into the fusion bin** to see the fusion odds. Tap the bin to let one back out.
+- **Drag a monster to the Sanctuary** to retire it. Retirees wear a medal; drop one on a trainee to coach it.
+- **Tap** a monster to poke it, its card to rename it, and the market, grove or sanctuary to open them.
+
+The first, menu-driven build is still there:
+
+```bash
+godot --path game res://ui/main.tscn
+```
+
+The save lives in Godot's user data folder. Market → "Start over" wipes it.
+
+## What's in
+
+| GDD area | In this build |
+| --- | --- |
+| Monsters | 3 MVP families, 5 stats with grades E–S and levels 0–99, 6 temperaments, 23 traits, hidden Bond |
+| Garden Day | 3 AP per monster; train (5 drills), feed, play, rest, forage, spar; Fatigue, Mood, injuries, Prime |
+| Evolution | Hatchling → Adult on day 10; the dominant stat reshapes the placeholder body |
+| Cups | Bronze (safe), Silver and Gold (lethal); 3 heats; win chance shown before entry |
+| Events | Sprint Race and Brawl, both head-to-head, with cheers, a strategy call and one consumable |
+| Endings | Death with gravestone and Soul Ember, chosen retirement, end of Prime, Deathless Lineage, Echo traits |
+| Onboarding | Bronze never kills; the first monster can't die until you own 3 |
+| Fusion v1 | Grade and trait inheritance, family roll with odds shown, Stability, Flawed traits, lineage |
+| Renown | Hidden number, titles, breeder's whispers, bad-luck protection every 10 eggs |
+| Retirees | Sanctuary, coaching |
+
+## What's out
+
+Platinum and Legend cups, Apex evolution, Essences and habitat parts, hybrid bodies, Fusion Codex recipes, the Habitat Totem, Ranked and Habitat Showdowns, the server, monetization, sound, real art. The GDD lists about 30 traits for the MVP; this build has 23.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `sim/` | All game rules as pure logic: no nodes, no rendering. Runs headless |
+| `sim/data.gd` | Every tuning number. Values the GDD doesn't give are marked `TUNE` |
+| `sim/race_sim.gd`, `sim/brawl_sim.gd` | Seeded match sims: `step()` for playback, `run()` for a result |
+| `state.gd` | Autoload `Game`: save file and gameplay RNG |
+| `play/` | The interactive garden: live scene, drag and drop, animated matches, all drawn from primitives |
+| `ui/` | The first, menu-driven front end over the same rules |
+| `tools/balance.gd` | Headless balance report |
+
+## Balance report
+
+```bash
+godot --headless --path game --script tools/balance.gd
+```
+
+Part 1 checks the GDD's target that a 20% stat edge wins about 75% of matches. Part 2 plays whole careers with a simple bot and reports deaths, champions and cups per career. Add `-- --edge-only` to skip part 2, which takes a few minutes.
+
+## Smoke test
+
+Plays through the main screens on a throwaway save and writes a PNG of each:
+
+```bash
+godot --path game -- --smoke --shots=/tmp/shots
+```
+
+## Where this build departs from the GDD
+
+- **Matches are head-to-head.** A Sprint Race is two monsters, not a field.
+- **Matches are short.** About 20 seconds, not 60–90.
+- **The client runs everything.** Quitting mid-heat replays that heat. The server-owned roster belongs to the vertical slice.
+- **Crowd Favorite** gives an extra cheer charge, since cheers here are charges with no recharge timer.
+- **Opponents don't cheer.** Cheers are the player's edge: about +4 points of win chance per match.
