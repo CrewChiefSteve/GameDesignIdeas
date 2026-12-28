@@ -77,6 +77,8 @@ func _process(d: float) -> void:
 	cont_btn.size = Vector2(size.x - 80.0, 90)
 	if countdown > 0.0:
 		countdown -= d
+		if countdown <= 0.0:
+			Sfx.play("go")
 	elif not over:
 		if auto:
 			lean = clampf(2.0 * sim.tilt + 0.5 * sim.spin, -1.0, 1.0)
@@ -84,12 +86,15 @@ func _process(d: float) -> void:
 		for ev in sim.step(d, lean):
 			if ev["type"] == "gust":
 				gust = 0.5
+				Sfx.play("gust", randf_range(0.9, 1.1))
 				gust_dir = ev["dir"]
 			else:
+				Sfx.play("drop")
 				fallen.append({"pos": egg_at, "vel": Vector2(ev["dir"] * 170.0, -120.0), "spin": ev["dir"] * 7.0, "rot": ev["dir"] * 0.9})
 				_say(_head() + Vector2(0, -90), "Splat!" if sim.eggs_left > 0 else "That's the last egg!", Color(1.0, 0.6, 0.5), 22)
 		if sim.finished:
 			over = true
+			Sfx.result(sim.result())
 			lean = 0.0
 			cont_btn.visible = true
 	queue_redraw()

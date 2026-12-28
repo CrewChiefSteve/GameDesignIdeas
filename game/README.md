@@ -1,6 +1,6 @@
 # Monster Garden greybox
 
-A playable Godot 4 greybox of the MVP loop in [../docs/GDD.md](../docs/GDD.md): hatch, train in Garden Days, risk a monster in a cup, then advance, retire or lose it to the Heap. Placeholder art, no server, no sound.
+A playable Godot 4 greybox of the MVP loop in [../docs/GDD.md](../docs/GDD.md): hatch, train in Garden Days, risk a monster in a cup, then advance, retire or lose it to the Heap. Placeholder art, no server, and sound only in the Daily Fair minigames.
 
 ## Run it
 
@@ -47,7 +47,7 @@ The save lives in Godot's user data folder. Market → "Start over" wipes it.
 
 ## What's out
 
-Platinum and Legend cups, Apex evolution, Essences and habitat parts, hybrid bodies, Fusion Codex recipes, the Habitat Totem, Ranked and Habitat Showdowns, the server, monetization, sound, real art. The GDD lists about 30 traits for the MVP; this build has 23.
+Platinum and Legend cups, Apex evolution, Essences and habitat parts, hybrid bodies, Fusion Codex recipes, the Habitat Totem, Ranked and Habitat Showdowns, the server, monetization, sound outside the fair minigames, music, real art. The GDD lists about 30 traits for the MVP; this build has 23.
 
 ## Layout
 
@@ -60,6 +60,7 @@ Platinum and Legend cups, Apex evolution, Essences and habitat parts, hybrid bod
 | `play/` | The interactive garden: live scene, drag and drop, animated matches, all drawn from primitives |
 | `ui/` | The first, menu-driven front end over the same rules |
 | `sim/fair.gd`, `sim/catch_sim.gd`, `sim/wobble_sim.gd`, `sim/shove_sim.gd`, `sim/hum_sim.gd` | Daily Fair rules: Heap Dig, the reward roll, and the Jelly Catch, Egg Wobble, Boulder Shove and Kazoo Choir sims. Odds are in `sim/data.gd` |
+| `play/sfx.gd` | Autoload `Sfx`: minigame sounds, synthesised at startup (no audio files) |
 | `tools/balance.gd` | Headless balance report |
 
 ## Balance report

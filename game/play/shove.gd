@@ -17,6 +17,7 @@ var lunge := 0.0
 var slip := 0.0
 var flash := 0.0
 var flash_col := Color.WHITE
+var ticked := 0  # beats that have already clicked
 var shown := 0.0  # boulder height as drawn, eased toward the sim's
 var cont_btn: Button
 
@@ -54,16 +55,19 @@ func _tap() -> void:
 	var at := _boulder() + Vector2(0, -80)
 	match ev["type"]:
 		"perfect":
+			Sfx.play("perfect")
 			lunge = 0.25
 			flash = 0.3
 			flash_col = Color(1.0, 0.9, 0.3)
 			_say(at, "Perfect! +%.1f m" % ev["gain"], flash_col, 24)
 		"good":
+			Sfx.play("good")
 			lunge = 0.25
 			flash = 0.3
 			flash_col = Color.WHITE
 			_say(at, "Good +%.1f m" % ev["gain"], Color.WHITE)
 		_:
+			Sfx.play("slip")
 			slip = 0.35
 			flash = 0.3
 			flash_col = Color(1.0, 0.5, 0.45)
@@ -88,8 +92,13 @@ func _process(d: float) -> void:
 			_tap()
 		else:
 			sim.step(d)
+		# A click on every beat, so the rhythm can be heard as well as seen.
+		while ticked < sim.beats.size() and sim.time >= sim.beats[ticked]:
+			ticked += 1
+			Sfx.play("tick")
 		if sim.finished:
 			over = true
+			Sfx.result(sim.result())
 			cont_btn.visible = true
 	shown = lerpf(shown, sim.height, minf(1.0, d * 12.0))
 	queue_redraw()

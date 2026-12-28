@@ -1250,12 +1250,15 @@ func _dig(mon: Dictionary, game: Dictionary, cell: int) -> void:
 	if not Fair.dig(game, cell):
 		return
 	dig_pop[cell] = t
+	Sfx.play("dig")
+	Sfx.play("trinket" if game["cells"][cell] else "dud")
 	var s: Dictionary = Game.state
 	# The day's play is spent on the first dig, so quitting can't reroll the board.
 	s["fair_day"] = s["day"]
 	var reward := {}
 	if Fair.digs_left(game) == 0:
 		reward = Fair.finish(s, mon, Fair.result(game), Data.FAIR_GAMES["dig"]["stat"], Game.rng)
+		Sfx.result(reward["tier"])
 	Game.save()
 	_dig_panel(mon, game, reward)
 

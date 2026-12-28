@@ -74,6 +74,8 @@ func _process(d: float) -> void:
 	cont_btn.size = Vector2(size.x - 80.0, 90)
 	if countdown > 0.0:
 		countdown -= d
+		if countdown <= 0.0:
+			Sfx.play("go")
 	elif not over:
 		if auto:
 			target = sim.bot_target()
@@ -82,15 +84,20 @@ func _process(d: float) -> void:
 			var pos := Vector2(_px(ev["x"]), _ground() - 70.0)
 			if ev["type"] == "splat":
 				splats.append({"x": ev["x"], "kind": ev["kind"], "t": 0.6})
+				if ev["kind"] != "rotten":
+					Sfx.play("splat")
 			elif ev["kind"] == "rotten":
+				Sfx.play("yuck")
 				_say(pos, "Yuck! %d" % ev["points"] if ev["points"] < 0 else "Yuck!", Color(0.75, 0.9, 0.4), 22)
 			else:
 				hop = 0.3
+				Sfx.play("gold" if ev["kind"] == "gold" else "catch", randf_range(0.94, 1.08))
 				_say(pos, "+%d" % ev["points"], Color(1.0, 0.9, 0.3) if ev["kind"] == "gold" else Color.WHITE, 26 if ev["kind"] == "gold" else 20)
 		if absf(sim.x - before) > 0.0001:
 			facing = signf(sim.x - before)
 		if sim.finished:
 			over = true
+			Sfx.result(sim.result())
 			cont_btn.visible = true
 	queue_redraw()
 

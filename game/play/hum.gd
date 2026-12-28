@@ -70,17 +70,28 @@ func _process(d: float) -> void:
 	cont_btn.size = Vector2(size.x - 80.0, 90)
 	if countdown > 0.0:
 		countdown -= d
+		if countdown <= 0.0:
+			Sfx.play("go")
 	elif not over:
 		if auto:
 			holding = sim.bot_hold(0.0)
 		sim.step(d, holding)
+		# The choir hums its note and the monster buzzes its own on top.
+		Sfx.hum("choir", sim.target_at(sim.time), 0.8)
+		Sfx.hum("kazoo", sim.pitch, 1.0 if sim.tuned else 0.6)
 		if sim.tuned and fmod(t, 0.25) < d:
 			notes.append({"pos": Vector2(_now_x(), _y(sim.pitch)), "t": 1.0, "color": Data.PALETTES[randi() % Data.PALETTES.size()]})
 		if sim.finished:
 			over = true
+			Sfx.hush()
+			Sfx.result(sim.result())
 			holding = false
 			cont_btn.visible = true
 	queue_redraw()
+
+
+func _exit_tree() -> void:
+	Sfx.hush()
 
 
 func _continue() -> void:
