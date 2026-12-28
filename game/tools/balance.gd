@@ -12,6 +12,7 @@ const CAREERS := 100
 func _init() -> void:
 	_edge_report()
 	_fair_report()
+	_catch_report()
 	if not OS.get_cmdline_user_args().has("--edge-only"):
 		_career_report()
 	quit()
@@ -81,6 +82,21 @@ func _fair_report() -> void:
 				eggs += int(kind.ends_with("egg"))
 				sparks += int(kind == "spark")
 			print("%-9s %5d   %5.1f%%   %5.1f%%  %5.1f%%   %14.1f   %16.1f" % ["careful" if careful else "random", int(wits), 100.0 * tiers[0] / MATCHES, 100.0 * tiers[1] / MATCHES, 100.0 * tiers[2] / MATCHES, 100.0 * eggs / MATCHES, 100.0 * sparks / MATCHES])
+	print("")
+
+
+func _catch_report() -> void:
+	print("== Daily Fair: Jelly Catch results over 400 plays (Silver %d, Gold %d points) ==" % [Data.CATCH_SILVER, Data.CATCH_GOLD])
+	print("player    speed   bronze   silver   gold   avg points")
+	for bot in [["perfect", 0.0, 0.0], ["decent", 0.25, 0.04], ["sloppy", 0.5, 0.1]]:
+		for speed in [0.0, 50.0, 99.0]:
+			var tiers := [0, 0, 0]
+			var total := 0
+			for n in 400:
+				var sim := CatchSim.run({"levels": {"speed": speed}}, 1000 + n, bot[1], bot[2])
+				tiers[sim.result()] += 1
+				total += sim.score
+			print("%-8s %6d   %5.1f%%   %5.1f%%  %5.1f%%   %10.1f" % [bot[0], int(speed), tiers[0] / 4.0, tiers[1] / 4.0, tiers[2] / 4.0, total / 400.0])
 	print("")
 
 

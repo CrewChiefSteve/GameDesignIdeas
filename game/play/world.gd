@@ -474,7 +474,7 @@ func _tap_prop(prop: String) -> void:
 			_tap_nest()
 		"tent":
 			if Fair.can_play(Game.state):
-				_toast("The Daily Fair is open: Heap Dig today. Drag a monster here to play. It costs no actions.")
+				_toast("The Daily Fair is open: %s today. Drag a monster here to play. It costs no actions." % Data.FAIR_GAMES[Fair.today(Game.state)]["name"])
 			else:
 				_toast("The fair is packed up for today. It opens again tomorrow.")
 		"pot":
@@ -1141,8 +1141,52 @@ func _fair_drop(c: Creature) -> void:
 		c.say("...")
 		_toast("The fair is packed up for today. It opens again tomorrow.")
 		return
-	dig_pop.clear()
-	_dig_panel(c.mon, Fair.new_dig(c.mon, Game.rng), {})
+	if Fair.today(Game.state) == "catch":
+		_catch_panel(c.mon)
+	else:
+		dig_pop.clear()
+		_dig_panel(c.mon, Fair.new_dig(c.mon, Game.rng), {})
+
+
+func _catch_panel(mon: Dictionary) -> void:
+	var box := _modal("Daily Fair: Jelly Catch")
+	box.add_child(_portrait(Monsters.look(mon), 110.0))
+	_label("Jellies rain down for %d seconds. Drag left and right to put %s under them." % [int(Data.CATCH_SECONDS), mon["name"]], 15, null, box)
+	_label("Pink jelly +1, golden jelly +3. A rotten one costs 2 points and a moment of queasiness.", 14, null, box)
+	_label("%d points wins Silver, %d wins Gold. Speed makes %s run faster (it has %d)." % [Data.CATCH_SILVER, Data.CATCH_GOLD, mon["name"], int(mon["levels"]["speed"])], 14, DIM, box)
+	_button("Play", _start_catch.bind(mon), box)
+	_button("Not now", _close_modal, box)
+
+
+func _start_catch(mon: Dictionary) -> CatchGame:
+	_close_modal()
+	# The day's play is spent when the game starts, so quitting can't reroll it.
+	Game.state["fair_day"] = Game.state["day"]
+	Game.save()
+	var game := CatchGame.new()
+	add_child(game)
+	game.start(mon, func(tier: int, score: int):
+		var reward := Fair.finish(Game.state, mon, tier, Data.FAIR_GAMES["catch"]["stat"], Game.rng)
+		Game.save()
+		_fair_reward_panel(mon, "%s result: %d points." % [Data.FAIR_RESULTS[tier], score], reward))
+	return game
+
+
+func _fair_reward_panel(mon: Dictionary, summary: String, reward: Dictionary) -> void:
+	var box := _modal("Daily Fair")
+	box.add_child(_portrait(Monsters.look(mon), 130.0, {"mouth": "open"} if reward["tier"] > 0 else {}))
+	_label(summary, 18, GOOD if reward["tier"] > 0 else null, box)
+	_label("You win %s." % reward["text"], 16, null, box)
+	_button("Back to the garden", _fair_done.bind(mon, reward), box)
+
+
+func _fair_done(mon: Dictionary, reward: Dictionary) -> void:
+	_close_modal()
+	if reward["kind"].ends_with("egg"):
+		wobble = 0.4
+	if creatures.has(mon["id"]):
+		creatures[mon["id"]].hop(220.0)
+		creatures[mon["id"]].say("heart", 2.0)
 
 
 ## Heap Dig. `reward` is empty until the last dig is spent.
@@ -1170,13 +1214,7 @@ func _dig_panel(mon: Dictionary, game: Dictionary, reward: Dictionary) -> void:
 		return
 	_label("%s result: %d of %d trinkets." % [Data.FAIR_RESULTS[reward["tier"]], game["found"], Data.DIG_TRINKETS], 18, GOOD if reward["tier"] > 0 else null, box)
 	_label("You win %s." % reward["text"], 16, null, box)
-	_button("Back to the garden", func():
-		_close_modal()
-		if reward["kind"].ends_with("egg"):
-			wobble = 0.4
-		if creatures.has(mon["id"]):
-			creatures[mon["id"]].hop(220.0)
-			creatures[mon["id"]].say("heart", 2.0), box)
+	_button("Back to the garden", _fair_done.bind(mon, reward), box)
 
 
 func _dig(mon: Dictionary, game: Dictionary, cell: int) -> void:
@@ -1188,7 +1226,7 @@ func _dig(mon: Dictionary, game: Dictionary, cell: int) -> void:
 	s["fair_day"] = s["day"]
 	var reward := {}
 	if Fair.digs_left(game) == 0:
-		reward = Fair.finish(s, mon, Fair.result(game), "wits", Game.rng)
+		reward = Fair.finish(s, mon, Fair.result(game), Data.FAIR_GAMES["dig"]["stat"], Game.rng)
 	Game.save()
 	_dig_panel(mon, game, reward)
 
@@ -1361,6 +1399,8 @@ func _smoke() -> void:
 	_grove_panel()
 	await _shot("20_grove")
 	_close_modal()
+	while Fair.today(s) != "dig":
+		Garden.end_day(s, Game.rng)
 	_drag(first, prop_pos["tent"] + Vector2(0, -22))
 	_release(pointer)
 	assert(modal != null and Fair.can_play(s))
@@ -1380,14 +1420,31 @@ func _smoke() -> void:
 	_release(pointer)
 	assert(modal == null)
 	Garden.end_day(s, Game.rng)
-	assert(Fair.can_play(s))
+	assert(Fair.can_play(s) and Fair.today(s) == "catch")
+	_drag(first, prop_pos["tent"] + Vector2(0, -22))
+	_release(pointer)
+	await _shot("23_catch_intro")
+	modal.find_children("", "Button", true, false)[0].pressed.emit()
+	var catch_game: CatchGame = get_children().filter(func(n): return n is CatchGame)[0]
+	catch_game.auto = true
+	assert(not Fair.can_play(s))
+	Engine.time_scale = 4.0
+	await _shot("24_catch", 12.0)
+	while not catch_game.over:
+		await get_tree().process_frame
+	await _shot("25_catch_end", 1.0)
+	Engine.time_scale = 1.0
+	catch_game._continue()
+	await _shot("26_catch_reward")
+	modal.find_children("", "Button", true, false)[0].pressed.emit()
+	assert(modal == null)
 	_drag(first, prop_pos["pot"] + Vector2(0, -22))
 	_release(pointer)
 	_drag(others[0], prop_pos["pot"] + Vector2(0, -22))
 	_release(pointer)
-	await _shot("23_fusion")
+	await _shot("27_fusion")
 	modal.find_children("", "Button", true, false)[2].pressed.emit()
-	await _shot("24_fused", 0.6)
+	await _shot("28_fused", 0.6)
 	assert(Game.load_game())
 	print("smoke: OK")
 	get_tree().quit()

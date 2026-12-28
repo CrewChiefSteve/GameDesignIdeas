@@ -123,6 +123,12 @@ const FOOD_PER_BUY := 3
 const JELLY_BONUS := 1.1
 
 # Daily Fair (one minigame play per Garden Day). All TUNE: not in the GDD.
+# The fair runs one game a day, in this order. "stat" is the one that helps
+# in the game and the one a Spark raises.
+const FAIR_GAMES := {
+	"dig": {"name": "Heap Dig", "stat": "wits"},
+	"catch": {"name": "Jelly Catch", "stat": "speed"},
+}
 const FAIR_RESULTS := ["Bronze", "Silver", "Gold"]
 # Reward odds per result: [Bronze, Silver, Gold], each column sums to 100.
 const FAIR_ODDS := {
@@ -148,6 +154,14 @@ const PRIZE_RARE_MULT := 2.0
 const DIG_TRINKETS := 4
 const DIG_DIGS := 3
 const DIG_PEEK_BASE := 0.2  # chance to sniff out one mound at 0 Wits; 100% at 99
+
+# Jelly Catch: points needed for Silver and Gold; run speed in field widths
+# per second, and how much 99 Speed adds to it.
+const CATCH_SECONDS := 25.0
+const CATCH_SILVER := 15
+const CATCH_GOLD := 24
+const CATCH_RUN_BASE := 0.42
+const CATCH_RUN_BONUS := 0.7
 
 const NAMES := [
 	"Pip", "Mossy", "Bean", "Clod", "Wobble", "Nib", "Tuft", "Gloop", "Sprig", "Dab", "Pebble", "Scoot",

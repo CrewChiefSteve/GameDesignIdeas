@@ -12,6 +12,12 @@ static func can_play(state: Dictionary) -> bool:
 	return state.get("fair_day", 0) != state["day"]
 
 
+## Today's game id: a key of Data.FAIR_GAMES.
+static func today(state: Dictionary) -> String:
+	var ids: Array = Data.FAIR_GAMES.keys()
+	return ids[int(state["day"]) % ids.size()]
+
+
 static func peek_chance(mon: Dictionary) -> float:
 	return clampf(Data.DIG_PEEK_BASE + (1.0 - Data.DIG_PEEK_BASE) * float(mon["levels"]["wits"]) / 99.0, 0.0, 1.0)
 
