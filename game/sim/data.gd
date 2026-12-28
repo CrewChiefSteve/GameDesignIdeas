@@ -130,6 +130,7 @@ const FAIR_GAMES := {
 	"catch": {"name": "Jelly Catch", "stat": "speed"},
 	"wobble": {"name": "Egg Wobble", "stat": "agility"},
 	"shove": {"name": "Boulder Shove", "stat": "power"},
+	"hum": {"name": "Kazoo Choir", "stat": "stamina"},
 }
 const FAIR_RESULTS := ["Bronze", "Silver", "Gold"]
 # Reward odds per result: [Bronze, Silver, Gold], each column sums to 100.
@@ -187,6 +188,18 @@ const SHOVE_BONUS := 0.4
 const SHOVE_ROLL := 0.3
 const SHOVE_STEEP := 0.05
 const SHOVE_SLIP := 0.8
+
+# Kazoo Choir: seconds in tune needed for Silver and Gold. HUM_BREATH is the
+# seconds of off-key breath at 0 Stamina and HUM_BONUS what 99 Stamina adds;
+# breath refills at HUM_REFILL per second in tune. HUM_RAMP is how fast the
+# song speeds up.
+const HUM_SILVER := 10
+const HUM_GOLD := 20
+const HUM_BREATH := 4.0
+const HUM_BONUS := 1.0
+const HUM_REFILL := 0.5
+const HUM_RAMP := 0.045
+const HUM_MAX_SECONDS := 60.0
 
 const NAMES := [
 	"Pip", "Mossy", "Bean", "Clod", "Wobble", "Nib", "Tuft", "Gloop", "Sprig", "Dab", "Pebble", "Scoot",

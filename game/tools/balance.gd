@@ -15,6 +15,7 @@ func _init() -> void:
 	_catch_report()
 	_wobble_report()
 	_shove_report()
+	_hum_report()
 	if not OS.get_cmdline_user_args().has("--edge-only"):
 		_career_report()
 	quit()
@@ -131,6 +132,23 @@ func _shove_report() -> void:
 				tiers[sim.result()] += 1
 				total += sim.score()
 			print("%-8s %7d   %5.1f%%   %5.1f%%  %5.1f%%   %10.1f" % [bot[0], int(power), tiers[0] / 4.0, tiers[1] / 4.0, tiers[2] / 4.0, total / 400.0])
+	print("")
+
+
+func _hum_report() -> void:
+	print("== Daily Fair: Kazoo Choir results over 400 plays (Silver %d, Gold %d seconds in tune) ==" % [Data.HUM_SILVER, Data.HUM_GOLD])
+	print("player   stamina   bronze   silver   gold   avg in tune   avg length")
+	for bot in [["perfect", 0.0, 0.0], ["decent", 0.15, 0.06], ["sloppy", 0.3, 0.14]]:
+		for stamina in [0.0, 50.0, 99.0]:
+			var tiers := [0, 0, 0]
+			var total := 0
+			var length := 0.0
+			for n in 400:
+				var sim := HumSim.run({"levels": {"stamina": stamina}}, 4000 + n, bot[1], bot[2])
+				tiers[sim.result()] += 1
+				total += sim.score()
+				length += sim.time
+			print("%-8s %7d   %5.1f%%   %5.1f%%  %5.1f%%   %11.1f   %10.1f" % [bot[0], int(stamina), tiers[0] / 4.0, tiers[1] / 4.0, tiers[2] / 4.0, total / 400.0, length / 400.0])
 	print("")
 
 

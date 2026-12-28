@@ -1169,6 +1169,10 @@ func _fair_intro(mon: Dictionary, id: String) -> void:
 			_label("%s shoves a boulder up a ramp for %d seconds. Tap anywhere just as the yellow ring lands on the boulder." % [mon["name"], int(Data.SHOVE_SECONDS)], 15, null, box)
 			_label("The beat keeps speeding up. A tap off the beat slips and loses ground, and the boulder rolls back on its own the whole time.", 14, null, box)
 			_label("Reaching %d metres wins Silver, %d wins Gold. Power makes every shove go further (%s has %d)." % [Data.SHOVE_SILVER, Data.SHOVE_GOLD, mon["name"], level], 14, DIM, box)
+		"hum":
+			_label("%s joins the kazoo choir. Hold anywhere to hum higher and let go to hum lower, keeping its note inside the choir's ribbon." % mon["name"], 15, null, box)
+			_label("In tune, it scores and catches its breath. Off-key, it loses breath, and the song keeps getting faster. It ends when the breath runs out.", 14, null, box)
+			_label("%d seconds in tune wins Silver, %d wins Gold. Stamina gives more breath (%s has %d)." % [Data.HUM_SILVER, Data.HUM_GOLD, mon["name"], level], 14, DIM, box)
 	_button("Play", _start_fair_game.bind(mon, id), box)
 	_button("Not now", _close_modal, box)
 
@@ -1185,8 +1189,10 @@ func _start_fair_game(mon: Dictionary, id: String) -> Control:
 			game = CatchGame.new()
 		"wobble":
 			game = WobbleGame.new()
-		_:
+		"shove":
 			game = ShoveGame.new()
+		_:
+			game = HumGame.new()
 	add_child(game)
 	game.start(mon, func(tier: int, summary: String):
 		var reward := Fair.finish(Game.state, mon, tier, Data.FAIR_GAMES[id]["stat"], Game.rng)
@@ -1444,14 +1450,14 @@ func _smoke() -> void:
 	assert(modal == null)
 	Garden.end_day(s, Game.rng)
 	var shot_no := 23
-	for id in ["catch", "wobble", "shove"]:
+	for id in ["catch", "wobble", "shove", "hum"]:
 		while Fair.today(s) != id or not Fair.can_play(s):
 			Garden.end_day(s, Game.rng)
 		_drag(first, prop_pos["tent"] + Vector2(0, -22))
 		_release(pointer)
 		await _shot("%d_%s_intro" % [shot_no, id])
 		modal.find_children("", "Button", true, false)[0].pressed.emit()
-		var fair_game = get_children().filter(func(n): return n is CatchGame or n is WobbleGame or n is ShoveGame)[0]
+		var fair_game = get_children().filter(func(n): return n is CatchGame or n is WobbleGame or n is ShoveGame or n is HumGame)[0]
 		fair_game.auto = true
 		assert(not Fair.can_play(s))
 		Engine.time_scale = 4.0
@@ -1469,9 +1475,9 @@ func _smoke() -> void:
 	_release(pointer)
 	_drag(others[0], prop_pos["pot"] + Vector2(0, -22))
 	_release(pointer)
-	await _shot("35_fusion")
+	await _shot("39_fusion")
 	modal.find_children("", "Button", true, false)[2].pressed.emit()
-	await _shot("36_fused", 0.6)
+	await _shot("40_fused", 0.6)
 	assert(Game.load_game())
 	print("smoke: OK")
 	get_tree().quit()
