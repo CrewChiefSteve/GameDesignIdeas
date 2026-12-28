@@ -17,6 +17,7 @@ This opens the interactive garden (`play/`). Everything happens on one live scre
 - **Drag food or the ball** from the tray onto a monster to feed it or play.
 - **Drag a monster to the cup gate** to see its odds and enter a cup. In a match, tap the track or the Cheer button; in a Brawl you can switch stance mid-fight.
 - **Drag two monsters into the fusion bin** to see the fusion odds. Tap the bin to let one back out.
+- **Drag a monster to the Daily Fair tent** once a day to play Heap Dig for a prize. It costs no actions.
 - **Drag a monster to the Sanctuary** to retire it. Retirees wear a medal; drop one on a trainee to coach it.
 - **Tap** a monster to poke it, its card to rename it, and the market, grove or sanctuary to open them.
 
@@ -42,6 +43,7 @@ The save lives in Godot's user data folder. Market → "Start over" wipes it.
 | Fusion v1 | Grade and trait inheritance, family roll with odds shown, Stability, Flawed traits, lineage |
 | Renown | Hidden number, titles, breeder's whispers, bad-luck protection every 10 eggs |
 | Retirees | Sanctuary, coaching |
+| Daily Fair (not in the GDD) | One play per Garden Day. Heap Dig: 3 digs in 9 mounds, duds hint at neighbours, Wits can sniff out a mound. Prizes: coins, food, Energy Jelly, Pep (+10% to a stat for 3 days or one cup), Spark (permanent +1, 5 per monster), and runt, mystery or prize eggs |
 
 ## What's out
 
@@ -57,6 +59,7 @@ Platinum and Legend cups, Apex evolution, Essences and habitat parts, hybrid bod
 | `state.gd` | Autoload `Game`: save file and gameplay RNG |
 | `play/` | The interactive garden: live scene, drag and drop, animated matches, all drawn from primitives |
 | `ui/` | The first, menu-driven front end over the same rules |
+| `sim/fair.gd` | Daily Fair rules: Heap Dig and the reward roll. Odds are in `sim/data.gd` |
 | `tools/balance.gd` | Headless balance report |
 
 ## Balance report
@@ -65,7 +68,7 @@ Platinum and Legend cups, Apex evolution, Essences and habitat parts, hybrid bod
 godot --headless --path game --script tools/balance.gd
 ```
 
-Part 1 checks the GDD's target that a 20% stat edge wins about 75% of matches. Part 2 plays whole careers with a simple bot and reports deaths, champions and cups per career. Add `-- --edge-only` to skip part 2, which takes a few minutes.
+Part 1 checks the GDD's target that a 20% stat edge wins about 75% of matches. It then reports Heap Dig results for a random and a careful player at three Wits levels. Part 2 plays whole careers with a simple bot and reports deaths, champions and cups per career. Add `-- --edge-only` to skip part 2, which takes a few minutes.
 
 ## Smoke test
 

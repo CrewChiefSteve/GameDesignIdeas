@@ -113,6 +113,10 @@ static func end_day(state: Dictionary, rng: RandomNumberGenerator) -> Array:
 		mon["age"] += 1
 		mon["ap"] = Data.AP_PER_DAY
 		mon["fed_today"] = false
+		if mon.has("pep"):
+			mon["pep"]["days"] -= 1
+			if mon["pep"]["days"] <= 0:
+				mon.erase("pep")
 		mon["fatigue"] = maxi(0, mon["fatigue"] - 15)
 		if mon["injured_days"] > 0:
 			mon["injured_days"] -= 1

@@ -30,7 +30,8 @@ const PROPS := {
 	"grove": [Vector2(72, 292), 46.0, "Memorial Grove", ""],
 	"gate": [Vector2(452, 372), 52.0, "Cup gate", "Drag a monster here to enter its next cup."],
 	"hut": [Vector2(100, 402), 40.0, "Sanctuary", ""],
-	"cart": [Vector2(270, 392), 46.0, "Market", ""],
+	"cart": [Vector2(212, 392), 46.0, "Market", ""],
+	"tent": [Vector2(338, 392), 46.0, "Daily Fair", "Drag a monster here to play today's fair game for a prize."],
 	"heavy_bag": [Vector2(62, 512), 44.0, "Heavy bag", "Trains Power, and a little Stamina."],
 	"long_haul": [Vector2(62, 608), 44.0, "Long haul", "Trains Stamina, and a little Power."],
 	"puzzle_box": [Vector2(62, 700), 44.0, "Puzzle box", "Trains Wits, and a little Agility."],
@@ -69,6 +70,8 @@ var end_btn: Button
 var stance_choice := ""
 var jelly_choice := false
 var fuse_cat := 0
+var dig_pop := {}  # Heap Dig: mound index -> time it was dug, for the pop
+const DIG_CELL := Vector2(140, 104)
 
 
 func _ready() -> void:
@@ -397,6 +400,8 @@ func _drop(c: Creature, prop: String) -> void:
 		_pot_drop(c)
 	elif c.is_retired():
 		_toast("%s is retired. Drop it on a trainee to coach, or in the fusion bin." % mon["name"])
+	elif prop == "tent":
+		_fair_drop(c)
 	elif Data.DRILLS.has(prop):
 		if not Garden.can_act(mon):
 			_why_not(c)
@@ -467,6 +472,11 @@ func _tap_prop(prop: String) -> void:
 			_sanctuary_panel()
 		"nest":
 			_tap_nest()
+		"tent":
+			if Fair.can_play(Game.state):
+				_toast("The Daily Fair is open: Heap Dig today. Drag a monster here to play. It costs no actions.")
+			else:
+				_toast("The fair is packed up for today. It opens again tomorrow.")
 		"pot":
 			if pot_id != -1:
 				_pot_release()
@@ -607,6 +617,21 @@ func _paint_prop(ci: Prop, id: String) -> void:
 				Art.blob(ci, Vector2(side * 22.0, -4), 8.0, 8.0, Color(0.3, 0.25, 0.22))
 			Art.egg(ci, Vector2(-12, -30), 0.5)
 			Art.blob(ci, Vector2(12, -36), 7.0, 6.0, Color(0.9, 0.3, 0.3))
+		"tent":
+			for k in 6:
+				var x0 := -36.0 + k * 12.0
+				ci.draw_colored_polygon(PackedVector2Array([Vector2(x0, -34), Vector2(x0 + 12.0, -34), Vector2(0, -78)]), Color(0.55, 0.4, 0.8) if k % 2 == 0 else Color(1.0, 0.95, 0.8))
+			ci.draw_polyline(PackedVector2Array([Vector2(-36, -34), Vector2(0, -78), Vector2(36, -34)]), Art.INK, 2.5, true)
+			ci.draw_rect(Rect2(-32, -34, 64, 34), Color(1.0, 0.95, 0.8))
+			ci.draw_rect(Rect2(-32, -34, 64, 34), Art.INK, false, 2.5)
+			ci.draw_rect(Rect2(-9, -26, 18, 26), Color(0.3, 0.22, 0.3))
+			ci.draw_line(Vector2(0, -78), Vector2(0, -96), Art.INK, 2.0)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(0, -96), Vector2(0, -86), Vector2(14.0 + sin(t * 4.0) * 2.0, -91)]), Color(1.0, 0.8, 0.25))
+			if s["starter_done"] and Fair.can_play(s):
+				var bob := absf(sin(t * 3.0)) * 6.0
+				ci.draw_circle(Vector2(30, -70.0 - bob), 11.0, Color(1.0, 0.85, 0.25))
+				ci.draw_arc(Vector2(30, -70.0 - bob), 11.0, 0.0, TAU, 20, Art.INK, 2.0, true)
+				Art.text(ci, Vector2(30, -64.0 - bob), "!", 17, Art.INK)
 		"heavy_bag":
 			ci.draw_line(Vector2(-22, 0), Vector2(-22, -84), wood, 6.0)
 			ci.draw_line(Vector2(-22, -84), Vector2(12, -84), wood, 6.0)
@@ -851,6 +876,10 @@ func _detail_panel(mon: Dictionary) -> void:
 	for id in mon["traits"]:
 		var tr = Data.TRAITS[id]
 		_label("%s (%s): %s" % [tr["name"], Data.RARITIES[tr["rarity"]], tr["desc"]], 14, WARN if tr["kind"] in ["bad", "flawed"] else GOOD, box)
+	if mon.has("pep"):
+		_label("Pep: +%d%% %s for %d more days or its next cup." % [int(round((Data.PEP_BONUS - 1.0) * 100.0)), mon["pep"]["stat"].capitalize(), mon["pep"]["days"]], 14, GOOD, box)
+	if mon.get("sparks", 0) > 0:
+		_label("Fair Sparks: %d of %d." % [mon["sparks"], Data.SPARK_CAP], 13, DIM, box)
 	var coach = Game.mon(mon["coach"])
 	if coach != null:
 		_label("Coached by %s (%s)." % [coach["name"], Monsters.best_stat(coach).capitalize()], 14, DIM, box)
@@ -1105,6 +1134,108 @@ func _market_panel() -> void:
 	_button("Close", _close_modal, box)
 
 
+# --- Daily Fair ------------------------------------------------------------
+
+func _fair_drop(c: Creature) -> void:
+	if not Fair.can_play(Game.state):
+		c.say("...")
+		_toast("The fair is packed up for today. It opens again tomorrow.")
+		return
+	dig_pop.clear()
+	_dig_panel(c.mon, Fair.new_dig(c.mon, Game.rng), {})
+
+
+## Heap Dig. `reward` is empty until the last dig is spent.
+func _dig_panel(mon: Dictionary, game: Dictionary, reward: Dictionary) -> void:
+	var done := not reward.is_empty()
+	var box := _modal("Daily Fair: Heap Dig")
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	row.add_child(_portrait(Monsters.look(mon), 84.0, {"mouth": "open"} if done and reward["tier"] > 0 else {}))
+	_label("Three digs. Find the Heap's lost trinkets: 2 wins Silver, 3 wins Gold. A dud shows how many trinkets touch it.", 14, null, row).custom_minimum_size.x = 370
+	if game["peek"] >= 0:
+		_label("%s sniffed out one mound for you." % mon["name"], 14, GOOD, box)
+	else:
+		_label("%s sniffs around and finds nothing. Higher Wits helps." % mon["name"], 14, DIM, box)
+	var grid := Painter.new(_paint_dig.bind(game, done), false)
+	grid.custom_minimum_size = Vector2(DIG_CELL.x * Fair.SIDE, DIG_CELL.y * Fair.SIDE)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.mouse_filter = Control.MOUSE_FILTER_STOP
+	grid.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			_dig(mon, game, int(ev.position.y / DIG_CELL.y) * Fair.SIDE + int(ev.position.x / DIG_CELL.x)))
+	box.add_child(grid)
+	if not done:
+		_label("Digs left: %d   Trinkets found: %d" % [Fair.digs_left(game), game["found"]], 16, null, box)
+		return
+	_label("%s result: %d of %d trinkets." % [Data.FAIR_RESULTS[reward["tier"]], game["found"], Data.DIG_TRINKETS], 18, GOOD if reward["tier"] > 0 else null, box)
+	_label("You win %s." % reward["text"], 16, null, box)
+	_button("Back to the garden", func():
+		_close_modal()
+		if reward["kind"].ends_with("egg"):
+			wobble = 0.4
+		if creatures.has(mon["id"]):
+			creatures[mon["id"]].hop(220.0)
+			creatures[mon["id"]].say("heart", 2.0), box)
+
+
+func _dig(mon: Dictionary, game: Dictionary, cell: int) -> void:
+	if not Fair.dig(game, cell):
+		return
+	dig_pop[cell] = t
+	var s: Dictionary = Game.state
+	# The day's play is spent on the first dig, so quitting can't reroll the board.
+	s["fair_day"] = s["day"]
+	var reward := {}
+	if Fair.digs_left(game) == 0:
+		reward = Fair.finish(s, mon, Fair.result(game), "wits", Game.rng)
+	Game.save()
+	_dig_panel(mon, game, reward)
+
+
+func _paint_dig(ci: Painter, game: Dictionary, done: bool) -> void:
+	var soil := Color(0.45, 0.33, 0.24)
+	ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color(0.5, 0.76, 0.4))
+	for i in game["cells"].size():
+		var c := Vector2((i % Fair.SIDE + 0.5) * DIG_CELL.x, (i / Fair.SIDE + 0.62) * DIG_CELL.y)
+		var dug: bool = game["dug"].has(i)
+		var trinket: bool = game["cells"][i]
+		if not dug:
+			Art.blob(ci, c + Vector2(0, 16), 46.0, 34.0, soil.darkened(0.25) if done else soil, PI, TAU, 2.5)
+			for k in 3:
+				Art.blob(ci, c + Vector2(-20.0 + k * 20.0, 2.0 - (k % 2) * 10.0), 5.0, 3.0, [Color(0.9, 0.75, 0.3), Color(0.5, 0.7, 0.3), Color(0.85, 0.45, 0.3)][(i + k) % 3], 0.0, TAU, 1.5)
+			if done or game["peek"] == i:
+				_dig_icon(ci, c + Vector2(0, -24.0 + (0.0 if done else sin(t * 3.0) * 3.0)), trinket, 0.75, 0.6 if done else 1.0)
+				if not done:
+					Art.text(ci, c + Vector2(34, -30), "sniff", 11, Color.WHITE, true, Art.INK)
+			continue
+		var pop := clampf((t - float(dig_pop.get(i, -1.0))) / 0.25, 0.0, 1.0)
+		Art.blob(ci, c + Vector2(0, 10), 44.0, 15.0, soil.darkened(0.45), 0.0, TAU, 2.5)
+		_dig_icon(ci, c + Vector2(0, 4.0 - 26.0 * sin(pop * PI) * (1.0 - pop * 0.5) - 8.0 * pop), trinket, 0.6 + 0.4 * pop, 1.0)
+		if not trinket:
+			var n := Fair.near(game, i)
+			Art.text(ci, c + Vector2(0, 38), "%d nearby" % n, 13, Color(1.0, 0.9, 0.4) if n > 0 else Color.WHITE, true, Art.INK)
+
+
+## A gold trinket, or the old boot you get instead.
+func _dig_icon(ci: CanvasItem, at: Vector2, trinket: bool, s: float, alpha: float) -> void:
+	var ink := Color(Art.INK, alpha)
+	if trinket:
+		var pts := PackedVector2Array()
+		for k in 10:
+			var a := -PI / 2.0 + k * TAU / 10.0
+			pts.append(at + Vector2(cos(a), sin(a)) * (18.0 if k % 2 == 0 else 8.0) * s)
+		ci.draw_colored_polygon(pts, Color(1.0, 0.82, 0.25, alpha))
+		pts.append(pts[0])
+		ci.draw_polyline(pts, ink, 2.0, true)
+		ci.draw_circle(at + Vector2(-4, -5) * s, 2.5 * s, Color(1, 1, 1, alpha))
+	else:
+		var boot := Color(0.5, 0.42, 0.36, alpha)
+		ci.draw_rect(Rect2(at + Vector2(-9, -16) * s, Vector2(12, 20) * s), boot)
+		ci.draw_rect(Rect2(at + Vector2(-9, 2) * s, Vector2(24, 9) * s), boot)
+		ci.draw_polyline(PackedVector2Array([at + Vector2(-9, -16) * s, at + Vector2(3, -16) * s, at + Vector2(3, 2) * s, at + Vector2(15, 2) * s, at + Vector2(15, 11) * s, at + Vector2(-9, 11) * s, at + Vector2(-9, -16) * s]), ink, 2.0, true)
+
+
 func _grove_panel() -> void:
 	var box := _modal("Memorial Grove")
 	var stones: Array = Game.state["grove"]
@@ -1230,13 +1361,33 @@ func _smoke() -> void:
 	_grove_panel()
 	await _shot("20_grove")
 	_close_modal()
+	_drag(first, prop_pos["tent"] + Vector2(0, -22))
+	_release(pointer)
+	assert(modal != null and Fair.can_play(s))
+	await _shot("21_fair")
+	var grid: Control = modal.find_children("", "Painter", true, false)[1]
+	for cell in [4, 0, 8]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = Vector2((cell % 3 + 0.5) * DIG_CELL.x, (cell / 3 + 0.5) * DIG_CELL.y)
+		grid.gui_input.emit(click)
+		grid = modal.find_children("", "Painter", true, false)[1]
+		await _shot("22_fair_dig_%d" % cell, 0.3)
+	assert(not Fair.can_play(s))
+	modal.find_children("", "Button", true, false)[0].pressed.emit()
+	_drag(first, prop_pos["tent"] + Vector2(0, -22))
+	_release(pointer)
+	assert(modal == null)
+	Garden.end_day(s, Game.rng)
+	assert(Fair.can_play(s))
 	_drag(first, prop_pos["pot"] + Vector2(0, -22))
 	_release(pointer)
 	_drag(others[0], prop_pos["pot"] + Vector2(0, -22))
 	_release(pointer)
-	await _shot("21_fusion")
+	await _shot("23_fusion")
 	modal.find_children("", "Button", true, false)[2].pressed.emit()
-	await _shot("22_fused", 0.6)
+	await _shot("24_fused", 0.6)
 	assert(Game.load_game())
 	print("smoke: OK")
 	get_tree().quit()

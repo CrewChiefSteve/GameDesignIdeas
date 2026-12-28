@@ -74,10 +74,11 @@ static func rarest(traits: Array) -> int:
 
 
 ## Rolls one new trait. Renown and lineage raise the rare, epic and mythic odds.
-static func roll_trait(renown: float, lineage: float, exclude: Array, rng: RandomNumberGenerator, min_rarity := 0) -> String:
-	var p_mythic := Renown.odds("mythic", renown, lineage)
-	var p_epic := Renown.odds("epic", renown, lineage)
-	var p_rare := Renown.odds("rare", renown, lineage)
+## rare_mult scales those odds: 0 for a runt egg, 2 for a prize egg.
+static func roll_trait(renown: float, lineage: float, exclude: Array, rng: RandomNumberGenerator, min_rarity := 0, rare_mult := 1.0) -> String:
+	var p_mythic := Renown.odds("mythic", renown, lineage) * rare_mult
+	var p_epic := Renown.odds("epic", renown, lineage) * rare_mult
+	var p_rare := Renown.odds("rare", renown, lineage) * rare_mult
 	var roll := rng.randf()
 	var rarity := 0
 	if roll < p_mythic:
@@ -98,8 +99,10 @@ static func roll_trait(renown: float, lineage: float, exclude: Array, rng: Rando
 
 
 ## A plain egg. Fusion eggs carry a "blueprint" that fixes most of the result.
-static func new_egg(source: String, family := "") -> Dictionary:
-	return {"source": source, "family": family, "lineage": 0.0, "generation": 0}
+## kind is "" (ordinary), "runt" (grades capped at C, no rare traits) or
+## "prize" (one grade of B or better, double rare-trait odds).
+static func new_egg(source: String, family := "", kind := "") -> Dictionary:
+	return {"source": source, "family": family, "lineage": 0.0, "generation": 0, "kind": kind}
 
 
 static func hatch(state: Dictionary, egg: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
@@ -109,6 +112,12 @@ static func hatch(state: Dictionary, egg: Dictionary, rng: RandomNumberGenerator
 		family = pick(Data.FAMILIES.keys(), rng)
 	var lineage: float = egg.get("lineage", 0.0)
 	var renown: float = state["renown"]
+	var kind: String = egg.get("kind", "")
+	var rare_mult := 1.0
+	if kind == "runt":
+		rare_mult = 0.0
+	elif kind == "prize":
+		rare_mult = Data.PRIZE_RARE_MULT
 
 	var traits: Array = bp.get("traits", []).duplicate()
 	var inherited := traits.size()
@@ -119,13 +128,16 @@ static func hatch(state: Dictionary, egg: Dictionary, rng: RandomNumberGenerator
 		inherited += 1
 		state["echo_trait"] = ""
 	while traits.size() < slots:
-		var t := roll_trait(renown, lineage, traits, rng)
+		var t := roll_trait(renown, lineage, traits, rng, 0, rare_mult)
 		if t == "":
 			break
 		traits.append(t)
 
 	# Bad-luck protection: a Rare-or-better trait at least every PITY_EGGS eggs.
-	if rarest(traits) >= 2:
+	# Runt eggs sit outside it: they never roll rare and don't use up the pity.
+	if kind == "runt":
+		pass
+	elif rarest(traits) >= 2:
 		state["eggs_since_rare"] = 0
 	else:
 		state["eggs_since_rare"] += 1
@@ -141,12 +153,22 @@ static func hatch(state: Dictionary, egg: Dictionary, rng: RandomNumberGenerator
 	for s in Data.STATS:
 		levels[s] = float(rng.randi_range(1, 4))
 
+	var grades: Dictionary = bp.get("grades", {})
+	if grades.is_empty():
+		grades = roll_grades(family, rng)
+		if kind == "runt":
+			for s in Data.STATS:
+				grades[s] = mini(grades[s], Data.RUNT_GRADE_CAP)
+		elif kind == "prize":
+			var lucky: String = pick(Data.STATS, rng)
+			grades[lucky] = maxi(grades[lucky], mini(Data.PRIZE_GRADE_MIN, Data.FAMILIES[family]["cap"]))
+
 	var mon := {
 		"id": state["next_id"],
 		"name": pick(Data.NAMES, rng),
 		"family": family,
 		"temperament": bp.get("temperament", pick(Data.TEMPERAMENTS.keys(), rng)),
-		"grades": bp.get("grades", roll_grades(family, rng)),
+		"grades": grades,
 		"levels": levels,
 		"traits": traits,
 		"bond": 20.0,
@@ -223,9 +245,12 @@ static func effective(mon: Dictionary, ctx := {}) -> Dictionary:
 		all *= 1.1
 	if ctx.get("jelly", false):
 		all *= Data.JELLY_BONUS
+	var pep: Dictionary = mon.get("pep", {})
 	var out := {}
 	for s in Data.STATS:
 		var v: float = float(mon["levels"][s]) + 5.0
+		if pep.get("stat", "") == s:
+			v *= Data.PEP_BONUS
 		for id in mon["traits"]:
 			var mult: Dictionary = Data.TRAITS[id].get("mult", {})
 			v *= mult.get(s, 1.0)

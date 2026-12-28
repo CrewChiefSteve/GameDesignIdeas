@@ -122,6 +122,33 @@ const PRICES := {"food": 20, "egg": 150, "jelly": 60}
 const FOOD_PER_BUY := 3
 const JELLY_BONUS := 1.1
 
+# Daily Fair (one minigame play per Garden Day). All TUNE: not in the GDD.
+const FAIR_RESULTS := ["Bronze", "Silver", "Gold"]
+# Reward odds per result: [Bronze, Silver, Gold], each column sums to 100.
+const FAIR_ODDS := {
+	"coins": [45, 30, 20],
+	"food": [35, 25, 15],
+	"pep": [12, 20, 20],
+	"jelly": [5, 8, 10],
+	"runt_egg": [3, 8, 10],
+	"mystery_egg": [0, 5, 10],
+	"spark": [0, 3, 10],
+	"prize_egg": [0, 1, 5],
+}
+const FAIR_COINS := [10, 25, 50]
+const FAIR_FOOD := [2, 3, 5]
+const FAIR_PITY := 10  # plays without an egg before a mystery egg is guaranteed
+const PEP_BONUS := 1.1
+const PEP_DAYS := 3
+const SPARK_CAP := 5  # permanent +1s per monster, for life
+const RUNT_GRADE_CAP := 2  # C
+const PRIZE_GRADE_MIN := 3  # B
+const PRIZE_RARE_MULT := 2.0
+# Heap Dig: 9 mounds. Trinkets found map to 0-1 Bronze, 2 Silver, 3 Gold.
+const DIG_TRINKETS := 4
+const DIG_DIGS := 3
+const DIG_PEEK_BASE := 0.2  # chance to sniff out one mound at 0 Wits; 100% at 99
+
 const NAMES := [
 	"Pip", "Mossy", "Bean", "Clod", "Wobble", "Nib", "Tuft", "Gloop", "Sprig", "Dab", "Pebble", "Scoot",
 	"Mulch", "Fizz", "Burble", "Nubbin", "Plop", "Twig", "Smudge", "Crumb", "Dollop", "Skitter", "Bog",
