@@ -13,6 +13,7 @@ func _init() -> void:
 	_edge_report()
 	_fair_report()
 	_catch_report()
+	_wobble_report()
 	if not OS.get_cmdline_user_args().has("--edge-only"):
 		_career_report()
 	quit()
@@ -97,6 +98,23 @@ func _catch_report() -> void:
 				tiers[sim.result()] += 1
 				total += sim.score
 			print("%-8s %6d   %5.1f%%   %5.1f%%  %5.1f%%   %10.1f" % [bot[0], int(speed), tiers[0] / 4.0, tiers[1] / 4.0, tiers[2] / 4.0, total / 400.0])
+	print("")
+
+
+func _wobble_report() -> void:
+	print("== Daily Fair: Egg Wobble results over 400 plays (Silver %d, Gold %d seconds) ==" % [Data.WOBBLE_SILVER, Data.WOBBLE_GOLD])
+	print("player   agility   bronze   silver   gold   avg seconds   avg eggs dropped")
+	for bot in [["perfect", 0.0, 0.0], ["decent", 0.15, 0.3], ["sloppy", 0.3, 0.6]]:
+		for agility in [0.0, 50.0, 99.0]:
+			var tiers := [0, 0, 0]
+			var total := 0
+			var drops := 0
+			for n in 400:
+				var sim := WobbleSim.run({"levels": {"agility": agility}}, 2000 + n, bot[1], bot[2])
+				tiers[sim.result()] += 1
+				total += sim.score()
+				drops += Data.WOBBLE_EGGS - sim.eggs_left
+			print("%-8s %7d   %5.1f%%   %5.1f%%  %5.1f%%   %11.1f   %16.1f" % [bot[0], int(agility), tiers[0] / 4.0, tiers[1] / 4.0, tiers[2] / 4.0, total / 400.0, drops / 400.0])
 	print("")
 
 

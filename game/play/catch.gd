@@ -98,9 +98,9 @@ func _process(d: float) -> void:
 func _continue() -> void:
 	var cb := done
 	var tier := sim.result()
-	var score := sim.score
+	var summary := "%d points" % sim.score
 	queue_free()
-	cb.call(tier, score)
+	cb.call(tier, summary)
 
 
 func _jelly(at: Vector2, kind: String, squish := 1.0) -> void:

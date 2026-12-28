@@ -128,6 +128,7 @@ const JELLY_BONUS := 1.1
 const FAIR_GAMES := {
 	"dig": {"name": "Heap Dig", "stat": "wits"},
 	"catch": {"name": "Jelly Catch", "stat": "speed"},
+	"wobble": {"name": "Egg Wobble", "stat": "agility"},
 }
 const FAIR_RESULTS := ["Bronze", "Silver", "Gold"]
 # Reward odds per result: [Bronze, Silver, Gold], each column sums to 100.
@@ -162,6 +163,16 @@ const CATCH_SILVER := 15
 const CATCH_GOLD := 24
 const CATCH_RUN_BASE := 0.42
 const CATCH_RUN_BONUS := 0.7
+
+# Egg Wobble: total seconds balanced across WOBBLE_EGGS eggs for Silver and
+# Gold. The ramps are how fast an egg gets harder per second it stays up;
+# WOBBLE_CALM is how much 99 Agility calms the wobble.
+const WOBBLE_EGGS := 3
+const WOBBLE_SILVER := 15
+const WOBBLE_GOLD := 32
+const WOBBLE_TIP_RAMP := 0.9
+const WOBBLE_GUST_RAMP := 0.3
+const WOBBLE_CALM := 0.25
 
 const NAMES := [
 	"Pip", "Mossy", "Bean", "Clod", "Wobble", "Nib", "Tuft", "Gloop", "Sprig", "Dab", "Pebble", "Scoot",
