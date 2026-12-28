@@ -14,6 +14,7 @@ func _init() -> void:
 	_fair_report()
 	_catch_report()
 	_wobble_report()
+	_shove_report()
 	if not OS.get_cmdline_user_args().has("--edge-only"):
 		_career_report()
 	quit()
@@ -115,6 +116,21 @@ func _wobble_report() -> void:
 				total += sim.score()
 				drops += Data.WOBBLE_EGGS - sim.eggs_left
 			print("%-8s %7d   %5.1f%%   %5.1f%%  %5.1f%%   %11.1f   %16.1f" % [bot[0], int(agility), tiers[0] / 4.0, tiers[1] / 4.0, tiers[2] / 4.0, total / 400.0, drops / 400.0])
+	print("")
+
+
+func _shove_report() -> void:
+	print("== Daily Fair: Boulder Shove results over 400 plays (Silver %d, Gold %d metres) ==" % [Data.SHOVE_SILVER, Data.SHOVE_GOLD])
+	print("player     power   bronze   silver   gold   avg metres")
+	for bot in [["perfect", 0.0, 0.0], ["decent", 0.06, 0.03], ["sloppy", 0.11, 0.1]]:
+		for power in [0.0, 50.0, 99.0]:
+			var tiers := [0, 0, 0]
+			var total := 0
+			for n in 400:
+				var sim := ShoveSim.run({"levels": {"power": power}}, 3000 + n, bot[1], bot[2])
+				tiers[sim.result()] += 1
+				total += sim.score()
+			print("%-8s %7d   %5.1f%%   %5.1f%%  %5.1f%%   %10.1f" % [bot[0], int(power), tiers[0] / 4.0, tiers[1] / 4.0, tiers[2] / 4.0, total / 400.0])
 	print("")
 
 

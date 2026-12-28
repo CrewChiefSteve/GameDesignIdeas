@@ -129,6 +129,7 @@ const FAIR_GAMES := {
 	"dig": {"name": "Heap Dig", "stat": "wits"},
 	"catch": {"name": "Jelly Catch", "stat": "speed"},
 	"wobble": {"name": "Egg Wobble", "stat": "agility"},
+	"shove": {"name": "Boulder Shove", "stat": "power"},
 }
 const FAIR_RESULTS := ["Bronze", "Silver", "Gold"]
 # Reward odds per result: [Bronze, Silver, Gold], each column sums to 100.
@@ -173,6 +174,19 @@ const WOBBLE_GOLD := 32
 const WOBBLE_TIP_RAMP := 0.9
 const WOBBLE_GUST_RAMP := 0.3
 const WOBBLE_CALM := 0.25
+
+# Boulder Shove: metres up the ramp needed for Silver and Gold. SHOVE_BASE is
+# a perfect shove at 0 Power and SHOVE_BONUS what 99 Power adds. The boulder
+# rolls back SHOVE_ROLL m/s plus SHOVE_STEEP per metre of height, and a
+# mistimed tap loses SHOVE_SLIP metres.
+const SHOVE_SECONDS := 25.0
+const SHOVE_SILVER := 10
+const SHOVE_GOLD := 17
+const SHOVE_BASE := 1.0
+const SHOVE_BONUS := 0.4
+const SHOVE_ROLL := 0.3
+const SHOVE_STEEP := 0.05
+const SHOVE_SLIP := 0.8
 
 const NAMES := [
 	"Pip", "Mossy", "Bean", "Clod", "Wobble", "Nib", "Tuft", "Gloop", "Sprig", "Dab", "Pebble", "Scoot",

@@ -1165,17 +1165,28 @@ func _fair_intro(mon: Dictionary, id: String) -> void:
 			_label("%s balances an egg on its head. Hold and drag toward the side the egg is tipping to shuffle back under it." % mon["name"], 15, null, box)
 			_label("Gusts knock it about, and each egg gets wobblier the longer it stays up. You get %d eggs." % Data.WOBBLE_EGGS, 14, null, box)
 			_label("%d seconds balanced in total wins Silver, %d wins Gold. Agility calms the wobble (%s has %d)." % [Data.WOBBLE_SILVER, Data.WOBBLE_GOLD, mon["name"], level], 14, DIM, box)
+		"shove":
+			_label("%s shoves a boulder up a ramp for %d seconds. Tap anywhere just as the yellow ring lands on the boulder." % [mon["name"], int(Data.SHOVE_SECONDS)], 15, null, box)
+			_label("The beat keeps speeding up. A tap off the beat slips and loses ground, and the boulder rolls back on its own the whole time.", 14, null, box)
+			_label("Reaching %d metres wins Silver, %d wins Gold. Power makes every shove go further (%s has %d)." % [Data.SHOVE_SILVER, Data.SHOVE_GOLD, mon["name"], level], 14, DIM, box)
 	_button("Play", _start_fair_game.bind(mon, id), box)
 	_button("Not now", _close_modal, box)
 
 
-## Starts a CatchGame or WobbleGame; both report (tier, summary) when done.
+## Starts one of the action games; each reports (tier, summary) when done.
 func _start_fair_game(mon: Dictionary, id: String) -> Control:
 	_close_modal()
 	# The day's play is spent when the game starts, so quitting can't reroll it.
 	Game.state["fair_day"] = Game.state["day"]
 	Game.save()
-	var game: Control = CatchGame.new() if id == "catch" else WobbleGame.new()
+	var game: Control
+	match id:
+		"catch":
+			game = CatchGame.new()
+		"wobble":
+			game = WobbleGame.new()
+		_:
+			game = ShoveGame.new()
 	add_child(game)
 	game.start(mon, func(tier: int, summary: String):
 		var reward := Fair.finish(Game.state, mon, tier, Data.FAIR_GAMES[id]["stat"], Game.rng)
@@ -1433,14 +1444,14 @@ func _smoke() -> void:
 	assert(modal == null)
 	Garden.end_day(s, Game.rng)
 	var shot_no := 23
-	for id in ["catch", "wobble"]:
+	for id in ["catch", "wobble", "shove"]:
 		while Fair.today(s) != id or not Fair.can_play(s):
 			Garden.end_day(s, Game.rng)
 		_drag(first, prop_pos["tent"] + Vector2(0, -22))
 		_release(pointer)
 		await _shot("%d_%s_intro" % [shot_no, id])
 		modal.find_children("", "Button", true, false)[0].pressed.emit()
-		var fair_game = get_children().filter(func(n): return n is CatchGame or n is WobbleGame)[0]
+		var fair_game = get_children().filter(func(n): return n is CatchGame or n is WobbleGame or n is ShoveGame)[0]
 		fair_game.auto = true
 		assert(not Fair.can_play(s))
 		Engine.time_scale = 4.0
@@ -1458,9 +1469,9 @@ func _smoke() -> void:
 	_release(pointer)
 	_drag(others[0], prop_pos["pot"] + Vector2(0, -22))
 	_release(pointer)
-	await _shot("31_fusion")
+	await _shot("35_fusion")
 	modal.find_children("", "Button", true, false)[2].pressed.emit()
-	await _shot("32_fused", 0.6)
+	await _shot("36_fused", 0.6)
 	assert(Game.load_game())
 	print("smoke: OK")
 	get_tree().quit()
