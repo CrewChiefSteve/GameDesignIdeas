@@ -109,16 +109,18 @@ func _note(at: Vector2, col: Color, s := 1.0) -> void:
 
 
 func _draw() -> void:
+	Art.use_ink("events")
 	var ground := _ground()
-	draw_rect(Rect2(0, 0, size.x, ground), Color(0.32, 0.3, 0.5))
+	draw_rect(Rect2(0, 0, size.x, ground), Themes.color("events", "stage_sky"))
 	for k in 24:
 		var star := Vector2(fposmod(k * 137.0, size.x), TOP + fposmod(k * 71.0, maxf(1.0, ground - TOP - 140.0)))
 		draw_circle(star, 1.5 + (k % 3) * 0.6, Color(1, 1, 1, 0.35 + 0.3 * sin(t * 2.0 + k)))
-	draw_rect(Rect2(0, ground, size.x, size.y - ground), Color(0.36, 0.56, 0.36))
+	draw_rect(Rect2(0, ground, size.x, size.y - ground), Themes.color("events", "stage_ground"))
 	# The choir: a row of little critters swaying behind the soloist.
+	var choir: Array = Themes.of("events", "crowd")
 	for i in int(size.x / 58.0) + 1:
 		var c := Vector2(30.0 + i * 58.0, ground - 6.0 - absf(sin(t * 3.0 + i)) * 5.0)
-		draw_circle(c, 15.0, Data.PALETTES[i % Data.PALETTES.size()].darkened(0.25))
+		draw_circle(c, 15.0, choir[i % choir.size()].darkened(0.25))
 		draw_circle(c + Vector2(-5, -3), 2.0, Art.INK)
 		draw_circle(c + Vector2(5, -3), 2.0, Art.INK)
 		draw_line(c + Vector2(-2, 5), c + Vector2(12, 3), Color(1.0, 0.8, 0.25), 4.0)

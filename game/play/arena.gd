@@ -208,8 +208,8 @@ func _finish() -> void:
 		stance_btns[k].visible = false
 	cont_btn.visible = true
 	if sim.winner == 0:
-		for i in 70:
-			confetti.append({"pos": Vector2(randf() * W, randf_range(-200.0, 0.0)), "vel": Vector2(randf_range(-40, 40), randf_range(60, 220)), "color": Data.PALETTES[i % Data.PALETTES.size()]})
+		for i in Flare.count(Themes.of("events", "confetti")):
+			confetti.append({"pos": Vector2(randf() * W, randf_range(-200.0, 0.0)), "vel": Vector2(randf_range(-40, 40), randf_range(60, 220)), "i": i})
 
 
 func _continue() -> void:
@@ -230,24 +230,27 @@ func _race_x(i: int) -> float:
 
 
 func _crowd(y: float, scroll: float, excited: float) -> void:
+	var crowd: Array = Themes.of("events", "crowd")
 	for i in int((W + 80.0) / 18.2):
 		var x := fposmod(i * 37.0 - scroll, W + 80.0) - 40.0
 		var bob := absf(sin(t * (5.0 + excited * 6.0) + i * 1.7)) * (3.0 + excited * 8.0)
-		draw_circle(Vector2(x, y + (i % 3) * 14.0 - bob), 9.0, Data.PALETTES[i % Data.PALETTES.size()].darkened(0.15))
+		draw_circle(Vector2(x, y + (i % 3) * 14.0 - bob), 9.0, crowd[i % crowd.size()].darkened(0.15))
 		draw_circle(Vector2(x - 3.0, y + (i % 3) * 14.0 - bob - 2.0), 1.6, Art.INK)
 		draw_circle(Vector2(x + 3.0, y + (i % 3) * 14.0 - bob - 2.0), 1.6, Art.INK)
 
 
 func _draw() -> void:
+	Art.use_ink("events")
 	var off := Vector2(randf_range(-6, 6), randf_range(-4, 4)) if shake > 0.0 else Vector2.ZERO
 	draw_set_transform(off + Vector2(0, OY))
-	draw_rect(Rect2(-10, -10.0 - OY, W + 20.0, H + 20.0), Color(0.6, 0.83, 0.95))
+	draw_rect(Rect2(-10, -10.0 - OY, W + 20.0, H + 20.0), Themes.color("events", "sky"))
 	if event == "sprint":
 		_draw_race()
 	else:
 		_draw_brawl()
+	var paper: Dictionary = Themes.of("events", "confetti")
 	for c in confetti:
-		draw_rect(Rect2(c["pos"], Vector2(7, 10)), c["color"])
+		Flare.bit(self, paper["shape"], c["pos"], minf(paper["size"], Flare.MAX_SIZE), Flare.tint(paper, c["i"]), t * 2.0 + c["i"])
 	for f in floaters:
 		var col: Color = f["color"]
 		col.a = clampf(f["t"] / 0.4, 0.0, 1.0)
@@ -264,12 +267,12 @@ func _draw() -> void:
 func _draw_race() -> void:
 	var focus := _focus()
 	var excited := 1.0 if over or absf(sim.pos[0] - sim.pos[1]) < 3.0 else 0.3
-	draw_rect(Rect2(-10, 300, W + 20.0, 90), Color(0.5, 0.42, 0.36))
+	draw_rect(Rect2(-10, 300, W + 20.0, 90), Themes.color("events", "stands"))
 	_crowd(325.0, focus * PPU * 0.6, excited)
-	draw_rect(Rect2(-10, 385, W + 20.0, 370.0 + OY), Color(0.5, 0.76, 0.4))
+	draw_rect(Rect2(-10, 385, W + 20.0, 370.0 + OY), Themes.color("events", "ground"))
 	for i in 2:
-		draw_rect(Rect2(-10, LANE_Y[i] - 62.0, W + 20.0, 78), Color(0.78, 0.62, 0.42))
-		draw_rect(Rect2(-10, LANE_Y[i] - 62.0, W + 20.0, 78), Color(0.55, 0.42, 0.28), false, 3.0)
+		draw_rect(Rect2(-10, LANE_Y[i] - 62.0, W + 20.0, 78), Themes.color("events", "lane"))
+		draw_rect(Rect2(-10, LANE_Y[i] - 62.0, W + 20.0, 78), Themes.color("events", "lane_edge"), false, 3.0)
 	for u in range(int(focus - CX / PPU) - 1, int(focus + CX / PPU) + 2):
 		var x := CX + (u - focus) * PPU
 		if u % 5 == 0 and u >= 0 and u <= 100:
@@ -291,7 +294,7 @@ func _draw_race() -> void:
 			for k in 4:
 				draw_line(Vector2(x - 50.0 - k * 9.0, LANE_Y[i] - 20.0 - k * 14.0), Vector2(x - 95.0 - k * 9.0, LANE_Y[i] - 20.0 - k * 14.0), Color.WHITE, 3.0)
 		if fmod(t * 9.0 + i, 1.0) < 0.5 and running > 0.0:
-			draw_circle(Vector2(x - 34.0, LANE_Y[i] - 4.0), 5.0, Color(0.9, 0.82, 0.7, 0.8))
+			draw_circle(Vector2(x - 34.0, LANE_Y[i] - 4.0), 5.0, Themes.color("events", "dust"))
 		var pose := {"t": t + i * 0.3, "walk": running, "lift": absf(sin(t * 12.0 + i)) * 9.0 * running + sin(hop[i] / 0.35 * PI) * 26.0, "mouth": "open" if sim.boost[i] > 0.0 else ""}
 		Art.monster(self, Vector2(x, LANE_Y[i]), 1.5, who["look"], pose)
 		Art.text(self, Vector2(x, LANE_Y[i] + 34.0), who["name"], 16, Color.WHITE, true, Art.INK)
@@ -300,7 +303,7 @@ func _draw_race() -> void:
 	draw_line(Vector2(W - 40.0, 96), Vector2(W - 40.0, 124), Art.INK, 4.0)
 	for i in 2:
 		var px := lerpf(40.0, W - 40.0, clampf(sim.pos[i] / RaceSim.LENGTH, 0.0, 1.0))
-		draw_circle(Vector2(px, 110), 11.0, sim.c[i]["look"]["color"])
+		draw_circle(Vector2(px, 110), 11.0, Themes.monster_color(sim.c[i]["look"]["color"]))
 		draw_arc(Vector2(px, 110), 11.0, 0.0, TAU, 20, Art.INK, 2.5, true)
 		Art.text(self, Vector2(px, 92.0 if i == 0 else 145.0), sim.c[i]["name"], 13, Color.WHITE, true, Art.INK)
 	if not over:
@@ -310,10 +313,10 @@ func _draw_race() -> void:
 
 
 func _draw_brawl() -> void:
-	draw_rect(Rect2(-10, 330, W + 20.0, 120), Color(0.5, 0.42, 0.36))
+	draw_rect(Rect2(-10, 330, W + 20.0, 120), Themes.color("events", "stands"))
 	_crowd(360.0, 0.0, 1.0 if shake > 0.0 or over else 0.4)
-	draw_rect(Rect2(-10, 445, W + 20.0, 310.0 + OY), Color(0.5, 0.76, 0.4))
-	Art.blob(self, Vector2(CX, BRAWL_Y), 240.0, 70.0, Color(0.86, 0.76, 0.56), 0.0, TAU, 3.0)
+	draw_rect(Rect2(-10, 445, W + 20.0, 310.0 + OY), Themes.color("events", "ground"))
+	Art.blob(self, Vector2(CX, BRAWL_Y), 240.0, 70.0, Themes.color("events", "ring"), 0.0, TAU, 3.0)
 	Art.arc(self, Vector2(CX, BRAWL_Y), 150.0, 42.0, 0.0, TAU, Color(1, 1, 1, 0.5), 3.0)
 	for i in 2:
 		var who: Dictionary = sim.c[i]
@@ -324,9 +327,7 @@ func _draw_brawl() -> void:
 		var pose := {"t": t + i, "facing": dir, "lift": sin(hop[i] / 0.3 * PI) * 44.0 + absf(sin(t * 5.0 + i)) * 4.0, "squash": 0.6 if lost else 1.0, "sleep": lost, "mouth": "open" if lunge[i] > 0.0 else ""}
 		Art.monster(self, Vector2(x, BRAWL_Y + 10.0), 2.1, who["look"], pose)
 		if flash[i] > 0.0:
-			for k in 6:
-				var a := k * TAU / 6.0 + t * 3.0
-				draw_line(Vector2(x, BRAWL_Y - 55.0) + Vector2(cos(a), sin(a)) * 30.0, Vector2(x, BRAWL_Y - 55.0) + Vector2(cos(a), sin(a)) * 52.0, Color(1, 1, 0.6), 4.0)
+			Flare.burst(self, Vector2(x, BRAWL_Y - 55.0), Themes.of("events", "impact"), t)
 		# HP bar and name.
 		var bar := Rect2(BRAWL_X[i] - 90.0, 130, 180, 22)
 		draw_rect(bar, Color(0.25, 0.25, 0.28))

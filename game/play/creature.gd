@@ -121,6 +121,7 @@ func _process(d: float) -> void:
 
 
 func _draw() -> void:
+	Art.use_ink()
 	var look := Monsters.look(mon)
 	var hatchling: bool = mon["stage"] == "hatchling"
 	var head := -66.0 * (0.66 if hatchling else 1.0) * float(mon["size"])

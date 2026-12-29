@@ -1,0 +1,166 @@
+extends Node
+## Autoload "ThemeSwitcher": compares two looks, A and B, on a live game.
+## Each side holds a theme for every scope. The A/B chip on the right edge flips
+## between them on any screen; the dots under it open the picker. Debug builds
+## only: a release build shows Themes.picks as shipped.
+##   godot --path game -- --theme=dusk
+##   godot --path game -- --theme=monsters:dusk,events:dusk
+
+const SETTINGS := "user://themes.cfg"
+
+var sides := {
+	"a": {"monsters": "classic", "overworld": "classic", "events": "classic"},
+	"b": {"monsters": "dusk", "overworld": "dusk", "events": "dusk"},
+}
+var active := "a"
+var flip_btn: Button
+var picker: PanelContainer
+var side_btns := {}
+var menus := {}
+var remember := true
+
+
+func _ready() -> void:
+	if not OS.is_debug_build():
+		return
+	for line in Themes.problems():
+		push_error("Theme " + line)
+	var args := OS.get_cmdline_user_args()
+	remember = not args.has("--smoke")
+	if remember:
+		_load()
+	for arg in args:
+		if arg.begins_with("--theme="):
+			# A look asked for by hand is for this run only.
+			remember = false
+			_from_arg(arg.trim_prefix("--theme="))
+	_build()
+	_show(active)
+
+
+func use(side: String) -> void:
+	_show(side)
+	_save()
+
+
+func _show(side: String) -> void:
+	active = side
+	Themes.picks = sides[side].duplicate()
+	flip_btn.text = side.to_upper()
+	for id in side_btns:
+		side_btns[id].set_pressed_no_signal(id == side)
+	for scope in menus:
+		menus[scope].select(Themes.THEMES.keys().find(sides[side][scope]))
+
+
+func flip() -> void:
+	use("b" if active == "a" else "a")
+
+
+## Changes one scope on the side being shown.
+func pick(scope: String, theme: String) -> void:
+	sides[active][scope] = theme
+	use(active)
+
+
+func _from_arg(text: String) -> void:
+	var picks := {}
+	for scope in Themes.SCOPES:
+		picks[scope] = "classic" if ":" in text else text
+	for part in text.split(","):
+		if ":" in part:
+			picks[part.get_slice(":", 0)] = part.get_slice(":", 1)
+	if picks.size() == Themes.SCOPES.size() and Themes.valid_picks(picks):
+		active = "a"
+		sides["a"] = picks
+	else:
+		push_error("--theme=%s: use a theme (%s), or scope:theme pairs (%s)" % [text, ", ".join(Themes.THEMES.keys()), ", ".join(Themes.SCOPES)])
+
+
+func _load() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS) != OK:
+		return
+	for side in sides:
+		var saved: Variant = cfg.get_value("ab", side, {})
+		if Themes.valid_picks(saved):
+			sides[side] = saved
+	if sides.has(cfg.get_value("ab", "active", "")):
+		active = cfg.get_value("ab", "active")
+
+
+func _save() -> void:
+	if not remember:
+		return
+	var cfg := ConfigFile.new()
+	for side in sides:
+		cfg.set_value("ab", side, sides[side])
+	cfg.set_value("ab", "active", active)
+	cfg.save(SETTINGS)
+
+
+# --- the chip and picker ---------------------------------------------------
+
+func _chip(parent: Node, text: String, tip: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.tooltip_text = tip
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(40, 40)
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+
+func _build() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 11
+	add_child(layer)
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	row.offset_top = 164.0
+	row.offset_right = -4.0
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(row)
+	picker = PanelContainer.new()
+	picker.visible = false
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.14, 0.13, 0.18)
+	back.set_corner_radius_all(10)
+	back.set_content_margin_all(10)
+	picker.add_theme_stylebox_override("panel", back)
+	row.add_child(picker)
+	var chips := VBoxContainer.new()
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(chips)
+	flip_btn = _chip(chips, "A", "Flip between looks A and B", flip)
+	_chip(chips, "...", "Choose the themes", func(): picker.visible = not picker.visible)
+	var box := VBoxContainer.new()
+	picker.add_child(box)
+	var tabs := HBoxContainer.new()
+	box.add_child(tabs)
+	for side in sides:
+		var b := _chip(tabs, "Look " + side.to_upper(), "", use.bind(side))
+		b.toggle_mode = true
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		side_btns[side] = b
+	for scope in Themes.SCOPES:
+		var line := HBoxContainer.new()
+		box.add_child(line)
+		var label := Label.new()
+		label.text = scope.capitalize()
+		label.custom_minimum_size.x = 100
+		line.add_child(label)
+		var menu := OptionButton.new()
+		menu.custom_minimum_size = Vector2(140, 40)
+		menu.focus_mode = Control.FOCUS_NONE
+		for id in Themes.THEMES:
+			menu.add_item(Themes.THEMES[id]["name"])
+		menu.item_selected.connect(func(i: int): pick(scope, Themes.THEMES.keys()[i]))
+		line.add_child(menu)
+		menus[scope] = menu
+	# Start from the same look on both sides, then change the one thing to test.
+	_chip(box, "Copy the other look here", "", func():
+		sides[active] = sides["b" if active == "a" else "a"].duplicate()
+		use(active))
