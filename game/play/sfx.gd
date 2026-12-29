@@ -2,14 +2,19 @@ extends Node
 ## Autoload "Sfx": every sound in the greybox, synthesised at startup so the
 ## project still ships no assets. One-shots go through a small pool of players;
 ## the two kazoo voices are loops whose pitch is steered every frame.
+## It also owns the mute button, which sits in the top right corner over every
+## screen and is remembered between runs.
 
 const RATE := 22050
 const VOICES := 8
+const SETTINGS := "user://settings.cfg"
 
 var sounds := {}
 var pool: Array = []
 var next := 0
 var loops := {}
+var muted := false
+var mute_btn: Button
 
 
 func _ready() -> void:
@@ -40,6 +45,57 @@ func _ready() -> void:
 	# Loops hold a whole number of cycles so they repeat without a click.
 	_loop("kazoo", "kazoo", 0.5)
 	_loop("choir", "sine", 0.16)
+	_add_mute_button()
+
+
+func set_muted(on: bool) -> void:
+	muted = on
+	AudioServer.set_bus_mute(0, on)
+	mute_btn.queue_redraw()
+
+
+func _add_mute_button() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS) == OK:
+		muted = cfg.get_value("sound", "muted", false)
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	mute_btn = Button.new()
+	mute_btn.flat = true
+	mute_btn.focus_mode = Control.FOCUS_NONE
+	mute_btn.size = Vector2(42, 42)
+	mute_btn.tooltip_text = "Sound on/off"
+	mute_btn.draw.connect(_draw_mute)
+	mute_btn.pressed.connect(func():
+		set_muted(not muted)
+		var out := ConfigFile.new()
+		out.set_value("sound", "muted", muted)
+		out.save(SETTINGS))
+	layer.add_child(mute_btn)
+	get_viewport().size_changed.connect(_place_mute)
+	_place_mute()
+	set_muted(muted)
+
+
+func _place_mute() -> void:
+	var width := maxf(540.0, get_viewport().get_visible_rect().size.x)
+	mute_btn.position = Vector2(width - 46.0, 4.0)
+
+
+## A speaker, with sound waves when on and a red cross when muted.
+func _draw_mute() -> void:
+	var b := mute_btn
+	var ink := Color(1, 1, 1, 0.45 if muted else 0.9)
+	b.draw_circle(Vector2(21, 21), 19.0, Color(0, 0, 0, 0.35))
+	b.draw_colored_polygon(PackedVector2Array([Vector2(9, 17), Vector2(14, 17), Vector2(21, 11), Vector2(21, 31), Vector2(14, 25), Vector2(9, 25)]), ink)
+	if muted:
+		var red := Color(1.0, 0.4, 0.35)
+		b.draw_line(Vector2(25, 16), Vector2(35, 26), red, 2.5, true)
+		b.draw_line(Vector2(35, 16), Vector2(25, 26), red, 2.5, true)
+	else:
+		b.draw_arc(Vector2(21, 21), 6.0, -0.8, 0.8, 8, ink, 2.0, true)
+		b.draw_arc(Vector2(21, 21), 11.0, -0.8, 0.8, 10, ink, 2.0, true)
 
 
 func play(sound: String, pitch := 1.0) -> void:

@@ -1387,6 +1387,13 @@ func _smoke() -> void:
 	s["coins"] = 400
 	_select(first)
 	await _shot("07_garden", 1.0)
+	# Mute and unmute, leaving the setting as it was found.
+	var was_muted: bool = Sfx.muted
+	Sfx.mute_btn.pressed.emit()
+	assert(Sfx.muted != was_muted and AudioServer.is_bus_mute(0) == Sfx.muted)
+	await _shot("07_muted", 0.3)
+	Sfx.mute_btn.pressed.emit()
+	assert(Sfx.muted == was_muted and AudioServer.is_bus_mute(0) == was_muted)
 	_end_day()
 	await _shot("08_night", 1.0)
 	await _shot("09_morning", 1.3)

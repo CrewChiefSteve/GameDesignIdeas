@@ -60,7 +60,7 @@ Platinum and Legend cups, Apex evolution, Essences and habitat parts, hybrid bod
 | `play/` | The interactive garden: live scene, drag and drop, animated matches, all drawn from primitives |
 | `ui/` | The first, menu-driven front end over the same rules |
 | `sim/fair.gd`, `sim/catch_sim.gd`, `sim/wobble_sim.gd`, `sim/shove_sim.gd`, `sim/hum_sim.gd` | Daily Fair rules: Heap Dig, the reward roll, and the Jelly Catch, Egg Wobble, Boulder Shove and Kazoo Choir sims. Odds are in `sim/data.gd` |
-| `play/sfx.gd` | Autoload `Sfx`: minigame sounds, synthesised at startup (no audio files) |
+| `play/sfx.gd` | Autoload `Sfx`: minigame sounds, synthesised at startup (no audio files), and the mute button |
 | `tools/balance.gd` | Headless balance report |
 
 ## Balance report
