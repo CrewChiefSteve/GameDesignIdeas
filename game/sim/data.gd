@@ -122,6 +122,85 @@ const PRICES := {"food": 20, "egg": 150, "jelly": 60}
 const FOOD_PER_BUY := 3
 const JELLY_BONUS := 1.1
 
+# Daily Fair (one minigame play per Garden Day). All TUNE: not in the GDD.
+# The fair runs one game a day, in this order. "stat" is the one that helps
+# in the game and the one a Spark raises.
+const FAIR_GAMES := {
+	"dig": {"name": "Heap Dig", "stat": "wits"},
+	"catch": {"name": "Jelly Catch", "stat": "speed"},
+	"wobble": {"name": "Egg Wobble", "stat": "agility"},
+	"shove": {"name": "Boulder Shove", "stat": "power"},
+	"hum": {"name": "Kazoo Choir", "stat": "stamina"},
+}
+const FAIR_RESULTS := ["Bronze", "Silver", "Gold"]
+# Reward odds per result: [Bronze, Silver, Gold], each column sums to 100.
+const FAIR_ODDS := {
+	"coins": [45, 30, 20],
+	"food": [35, 25, 15],
+	"pep": [12, 20, 20],
+	"jelly": [5, 8, 10],
+	"runt_egg": [3, 8, 10],
+	"mystery_egg": [0, 5, 10],
+	"spark": [0, 3, 10],
+	"prize_egg": [0, 1, 5],
+}
+const FAIR_COINS := [10, 25, 50]
+const FAIR_FOOD := [2, 3, 5]
+const FAIR_PITY := 10  # plays without an egg before a mystery egg is guaranteed
+const PEP_BONUS := 1.1
+const PEP_DAYS := 3
+const SPARK_CAP := 5  # permanent +1s per monster, for life
+const RUNT_GRADE_CAP := 2  # C
+const PRIZE_GRADE_MIN := 3  # B
+const PRIZE_RARE_MULT := 2.0
+# Heap Dig: 9 mounds. Trinkets found map to 0-1 Bronze, 2 Silver, 3 Gold.
+const DIG_TRINKETS := 4
+const DIG_DIGS := 3
+const DIG_PEEK_BASE := 0.2  # chance to sniff out one mound at 0 Wits; 100% at 99
+
+# Jelly Catch: points needed for Silver and Gold; run speed in field widths
+# per second, and how much 99 Speed adds to it.
+const CATCH_SECONDS := 25.0
+const CATCH_SILVER := 15
+const CATCH_GOLD := 24
+const CATCH_RUN_BASE := 0.42
+const CATCH_RUN_BONUS := 0.7
+
+# Egg Wobble: total seconds balanced across WOBBLE_EGGS eggs for Silver and
+# Gold. The ramps are how fast an egg gets harder per second it stays up;
+# WOBBLE_CALM is how much 99 Agility calms the wobble.
+const WOBBLE_EGGS := 3
+const WOBBLE_SILVER := 15
+const WOBBLE_GOLD := 32
+const WOBBLE_TIP_RAMP := 0.9
+const WOBBLE_GUST_RAMP := 0.3
+const WOBBLE_CALM := 0.25
+
+# Boulder Shove: metres up the ramp needed for Silver and Gold. SHOVE_BASE is
+# a perfect shove at 0 Power and SHOVE_BONUS what 99 Power adds. The boulder
+# rolls back SHOVE_ROLL m/s plus SHOVE_STEEP per metre of height, and a
+# mistimed tap loses SHOVE_SLIP metres.
+const SHOVE_SECONDS := 25.0
+const SHOVE_SILVER := 10
+const SHOVE_GOLD := 17
+const SHOVE_BASE := 1.0
+const SHOVE_BONUS := 0.4
+const SHOVE_ROLL := 0.3
+const SHOVE_STEEP := 0.05
+const SHOVE_SLIP := 0.8
+
+# Kazoo Choir: seconds in tune needed for Silver and Gold. HUM_BREATH is the
+# seconds of off-key breath at 0 Stamina and HUM_BONUS what 99 Stamina adds;
+# breath refills at HUM_REFILL per second in tune. HUM_RAMP is how fast the
+# song speeds up.
+const HUM_SILVER := 10
+const HUM_GOLD := 20
+const HUM_BREATH := 4.0
+const HUM_BONUS := 1.0
+const HUM_REFILL := 0.5
+const HUM_RAMP := 0.045
+const HUM_MAX_SECONDS := 60.0
+
 const NAMES := [
 	"Pip", "Mossy", "Bean", "Clod", "Wobble", "Nib", "Tuft", "Gloop", "Sprig", "Dab", "Pebble", "Scoot",
 	"Mulch", "Fizz", "Burble", "Nubbin", "Plop", "Twig", "Smudge", "Crumb", "Dollop", "Skitter", "Bog",

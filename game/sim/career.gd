@@ -53,6 +53,7 @@ static func heat_won(state: Dictionary, mon: Dictionary, rng: RandomNumberGenera
 		return result
 
 	result["cup_won"] = true
+	mon.erase("pep")
 	var coins: int = Data.TIERS[tier]["coins"]
 	state["coins"] += coins
 	var rewards := "%d coins" % coins
@@ -85,6 +86,7 @@ static func heat_lost(state: Dictionary, mon: Dictionary, rng: RandomNumberGener
 	var cup: Dictionary = state["cup"]
 	var where := "heat %d of the %s" % [cup["heat"] + 1, cup_name(cup)]
 	state["cup"] = {}
+	mon.erase("pep")
 	mon["cup_seed"] = rng.randi()
 	mon["record"].append("Lost %s" % where)
 	if not Data.TIERS[cup["tier"]]["lethal"]:

@@ -21,6 +21,7 @@ config/features=PackedStringArray("4.7", "Mobile")
 [autoload]
 
 Game="*res://state.gd"
+Sfx="*res://play/sfx.gd"
 
 [display]
 
