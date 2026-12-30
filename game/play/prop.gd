@@ -17,4 +17,5 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	Art.use_ink("overworld")
 	paint.call(self, id)

@@ -527,43 +527,77 @@ func _end_day() -> void:
 # --- drawing ---------------------------------------------------------------
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, W, HORIZON), Color(0.6, 0.83, 0.95))
-	draw_circle(Vector2(W - 90.0, 110.0 * KY), 34.0, Color(1.0, 0.93, 0.6))
+	Art.use_ink("overworld")
+	draw_rect(Rect2(0, 0, W, HORIZON), Themes.color("overworld", "sky"))
+	draw_circle(Vector2(W - 90.0, 110.0 * KY), 34.0, Themes.color("overworld", "sun"))
 	for i in 3:
 		var cx := fposmod(t * (6.0 + i * 3.0) + i * 210.0 * K, W + 160.0) - 80.0
 		var cy := (95.0 + i * 38.0) * KY
 		for k in 3:
-			Art.blob(self, Vector2(cx + k * 22.0, cy - (6.0 if k == 1 else 0.0)), 24.0, 13.0, Color(1, 1, 1, 0.85), 0.0, TAU, 0.0)
-	Art.blob(self, Vector2(60, HORIZON + 15.0), 190.0, 90.0, Color(0.42, 0.66, 0.4), PI, TAU, 0.0)
-	Art.blob(self, Vector2(W - 40.0, HORIZON + 15.0), 170.0, 70.0, Color(0.42, 0.66, 0.4), PI, TAU, 0.0)
-	# The Great Heap: ancient, steaming, slightly sentient.
-	Art.blob(self, HEAP + Vector2(0, 30), 150.0, 190.0, Color(0.45, 0.33, 0.24), PI, TAU, 3.0)
-	for k in 4:
-		Art.arc(self, HEAP + Vector2(0, 30), 150.0 - k * 26.0, 190.0 - k * 42.0, PI + 0.15, TAU - 0.15, Color(0.36, 0.26, 0.19), 3.0)
+			Art.blob(self, Vector2(cx + k * 22.0, cy - (6.0 if k == 1 else 0.0)), 24.0, 13.0, Themes.color("overworld", "cloud"), 0.0, TAU, 0.0)
+	Art.blob(self, Vector2(60, HORIZON + 15.0), 190.0, 90.0, Themes.color("overworld", "hill"), PI, TAU, 0.0)
+	Art.blob(self, Vector2(W - 40.0, HORIZON + 15.0), 170.0, 70.0, Themes.color("overworld", "hill"), PI, TAU, 0.0)
+	_draw_heap()
+	draw_rect(Rect2(0, HORIZON, W, CARD_Y - HORIZON + 5.0), Themes.color("overworld", "ground"))
+	Art.blob(self, FIELD.get_center(), 190.0 * K, 165.0 * KY, Themes.color("overworld", "field"), 0.0, TAU, 0.0)
+	var grass := Themes.color("overworld", "grass")
+	var flowers: Array = Themes.of("overworld", "flowers")
+	for k in int(46.0 * K * KY):
+		var g := Vector2(15.0 + (k * 97) % int(W - 30.0), HORIZON + 15.0 + (k * 61) % int(CARD_Y - HORIZON - 25.0))
+		draw_line(g, g + Vector2(-3, -7), grass, 2.0)
+		draw_line(g, g + Vector2(3, -7), grass, 2.0)
+		if k % 5 == 0:
+			draw_circle(g + Vector2(9, -3), 3.0, flowers[k % flowers.size()])
+
+
+## The Great Heap: ancient, steaming, slightly sentient. A theme can repaint it,
+## make it a cone, light it up and change what rises from it; its eyes, place
+## and size stay, so it is always the same character.
+func _draw_heap() -> void:
+	var heap: Dictionary = Themes.of("overworld", "heap")
+	var fill: Color = heap["fill"]
+	var foot := HEAP + Vector2(0, 30)
+	var cone: bool = heap["shape"] == "cone"
+	var glow: Color = heap["glow"]
+	if glow.a > 0.0:
+		for k in 3:
+			Art.blob(self, foot, 175.0 + k * 22.0 + sin(t * 1.2) * 6.0, 215.0 + k * 22.0 + sin(t * 1.2) * 6.0, Color(glow, glow.a / 3.0), PI, TAU, 0.0)
+	if cone:
+		# Three tiers, widest at the bottom, each tucked under the next.
+		for k in 3:
+			var y := -k * 55.0
+			var half := 150.0 - k * 32.0
+			var tier := PackedVector2Array([foot + Vector2(-half, y), foot + Vector2(half, y), foot + Vector2(half * 0.3, y - 80.0), foot + Vector2(-half * 0.3, y - 80.0)])
+			if k == 2:
+				tier = PackedVector2Array([foot + Vector2(-half, y), foot + Vector2(half, y), foot + Vector2(0, y - 85.0)])
+			draw_colored_polygon(tier, fill)
+			tier.append(tier[0])
+			draw_polyline(tier, Art.pen, 3.0, true)
+			draw_line(foot + Vector2(-half + 14.0, y - 7.0), foot + Vector2(half - 14.0, y - 7.0), heap["layers"], 3.0, true)
+	else:
+		Art.blob(self, foot, 150.0, 190.0, fill, PI, TAU, 3.0)
+		for k in 4:
+			Art.arc(self, foot, 150.0 - k * 26.0, 190.0 - k * 42.0, PI + 0.15, TAU - 0.15, heap["layers"], 3.0)
+	var scraps: Array = heap["scraps"]
 	for k in 14:
 		var a := PI + 0.25 + k * 0.19
-		var bit := HEAP + Vector2(0, 30) + Vector2(cos(a) * (60.0 + (k * 37) % 70), sin(a) * (70.0 + (k * 53) % 90))
-		Art.blob(self, bit, 6.0, 3.5, [Color(0.9, 0.75, 0.3), Color(0.5, 0.7, 0.3), Color(0.85, 0.45, 0.3)][k % 3], 0.0, TAU, 1.5)
-	for k in 4:
-		var ph := fmod(t * 0.18 + k * 0.25, 1.0)
-		draw_circle(HEAP + Vector2(sin(ph * 5.0 + k * 2.0) * 22.0 + (k - 1.5) * 26.0, -165.0 - ph * 80.0), 8.0 + 14.0 * ph, Color(1, 1, 1, 0.4 * (1.0 - ph)))
+		var bit := Vector2(cos(a) * (60.0 + (k * 37) % 70), sin(a) * (70.0 + (k * 53) % 90))
+		if cone:
+			bit.x *= 0.8 * (1.0 + bit.y / 200.0)
+		var col: Color = scraps[k % scraps.size()]
+		if heap["twinkle"]:
+			col = col.lightened(0.6 * maxf(0.0, sin(t * 1.6 + k * 2.4)))
+		Art.blob(self, foot + bit, 6.0, 3.5, col, 0.0, TAU, 1.5)
+	Flare.rise(self, HEAP + Vector2(0, -165), Themes.of("overworld", "heap_flare"), t)
 	var blink := fmod(t, 5.0) > 4.85
 	for side: float in [-1.0, 1.0]:
 		var eye := HEAP + Vector2(side * 34.0, -95.0)
 		if blink:
 			draw_line(eye + Vector2(-13, 0), eye + Vector2(13, 0), Art.INK, 3.0, true)
 		else:
-			Art.blob(self, eye, 13.0, 15.0, Color.WHITE)
+			Art.blob(self, eye, 13.0, 15.0, heap["eyes"])
 			draw_circle(eye + (pointer - eye).limit_length(260.0) / 260.0 * 6.0, 6.0, Art.INK)
-			draw_rect(Rect2(eye + Vector2(-14, -16), Vector2(28, 9)), Color(0.45, 0.33, 0.24))
-	draw_rect(Rect2(0, HORIZON, W, CARD_Y - HORIZON + 5.0), Color(0.5, 0.76, 0.4))
-	Art.blob(self, FIELD.get_center(), 190.0 * K, 165.0 * KY, Color(0.58, 0.82, 0.46), 0.0, TAU, 0.0)
-	for k in int(46.0 * K * KY):
-		var g := Vector2(15.0 + (k * 97) % int(W - 30.0), HORIZON + 15.0 + (k * 61) % int(CARD_Y - HORIZON - 25.0))
-		draw_line(g, g + Vector2(-3, -7), Color(0.36, 0.62, 0.3), 2.0)
-		draw_line(g, g + Vector2(3, -7), Color(0.36, 0.62, 0.3), 2.0)
-		if k % 5 == 0:
-			draw_circle(g + Vector2(9, -3), 3.0, [Color(1, 0.9, 0.4), Color(1, 0.7, 0.8), Color.WHITE][k % 3])
+			draw_rect(Rect2(eye + Vector2(-14, -16), Vector2(28, 9)), fill)
 
 
 func _label_prop(ci: CanvasItem, id: String) -> void:
@@ -575,7 +609,7 @@ func _label_prop(ci: CanvasItem, id: String) -> void:
 
 func _paint_prop(ci: Prop, id: String) -> void:
 	var s: Dictionary = Game.state
-	var wood := Color(0.6, 0.44, 0.28)
+	var wood := Themes.color("overworld", "wood")
 	if id == "starter":
 		if not s["starter_done"]:
 			for i in 3:
@@ -584,35 +618,36 @@ func _paint_prop(ci: Prop, id: String) -> void:
 	Art.blob(ci, Vector2(0, 2), 36.0, 8.0, Color(0, 0, 0, 0.14), 0.0, TAU, 0.0)
 	match id:
 		"grove":
-			Art.blob(ci, Vector2(0, 0), 70.0, 34.0, Color(0.38, 0.6, 0.36), PI, TAU)
+			Art.blob(ci, Vector2(0, 0), 70.0, 34.0, Themes.color("overworld", "grove"), PI, TAU)
 			for i in mini(6, s["grove"].size()):
 				var g := Vector2(-42.0 + i * 17.0, -14.0 - (8.0 if i % 2 == 0 else 16.0))
-				ci.draw_rect(Rect2(g + Vector2(-5, -12), Vector2(10, 14)), Color(0.75, 0.75, 0.78))
-				Art.blob(ci, g + Vector2(0, -12), 5.0, 5.0, Color(0.75, 0.75, 0.78), PI, TAU, 0.0)
-				ci.draw_rect(Rect2(g + Vector2(-5, -12), Vector2(10, 14)), Art.INK, false, 1.5)
+				ci.draw_rect(Rect2(g + Vector2(-5, -12), Vector2(10, 14)), Themes.color("overworld", "stone"))
+				Art.blob(ci, g + Vector2(0, -12), 5.0, 5.0, Themes.color("overworld", "stone"), PI, TAU, 0.0)
+				ci.draw_rect(Rect2(g + Vector2(-5, -12), Vector2(10, 14)), Art.pen, false, 1.5)
 		"gate":
 			for side: float in [-1.0, 1.0]:
 				ci.draw_rect(Rect2(side * 36.0 - 5.0, -84, 10, 84), wood)
-				ci.draw_rect(Rect2(side * 36.0 - 5.0, -84, 10, 84), Art.INK, false, 2.0)
+				ci.draw_rect(Rect2(side * 36.0 - 5.0, -84, 10, 84), Art.pen, false, 2.0)
+			var bunting: Array = Themes.of("overworld", "bunting")
 			for k in 6:
 				var x := -30.0 + k * 12.0
-				ci.draw_colored_polygon(PackedVector2Array([Vector2(x - 6, -80), Vector2(x + 6, -80), Vector2(x, -66.0 + sin(t * 3.0 + k) * 2.0)]), Data.PALETTES[k % Data.PALETTES.size()])
-			ci.draw_line(Vector2(-36, -80), Vector2(36, -80), Art.INK, 2.0)
+				ci.draw_colored_polygon(PackedVector2Array([Vector2(x - 6, -80), Vector2(x + 6, -80), Vector2(x, -66.0 + sin(t * 3.0 + k) * 2.0)]), bunting[k % bunting.size()])
+			ci.draw_line(Vector2(-36, -80), Vector2(36, -80), Art.pen, 2.0)
 			Art.text(ci, Vector2(0, -40), "CUPS", 17, Color(1, 0.9, 0.4), true, Art.INK)
 		"hut":
-			ci.draw_rect(Rect2(-30, -44, 60, 44), Color(0.9, 0.82, 0.65))
-			ci.draw_rect(Rect2(-30, -44, 60, 44), Art.INK, false, 2.5)
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-38, -44), Vector2(38, -44), Vector2(0, -76)]), Color(0.75, 0.38, 0.3))
-			ci.draw_polyline(PackedVector2Array([Vector2(-38, -44), Vector2(0, -76), Vector2(38, -44), Vector2(-38, -44)]), Art.INK, 2.5, true)
+			ci.draw_rect(Rect2(-30, -44, 60, 44), Themes.color("overworld", "hut_wall"))
+			ci.draw_rect(Rect2(-30, -44, 60, 44), Art.pen, false, 2.5)
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(-38, -44), Vector2(38, -44), Vector2(0, -76)]), Themes.color("overworld", "hut_roof"))
+			ci.draw_polyline(PackedVector2Array([Vector2(-38, -44), Vector2(0, -76), Vector2(38, -44), Vector2(-38, -44)]), Art.pen, 2.5, true)
 			ci.draw_rect(Rect2(-8, -26, 16, 26), wood.darkened(0.2))
 		"cart":
 			ci.draw_rect(Rect2(-34, -30, 68, 22), wood)
-			ci.draw_rect(Rect2(-34, -30, 68, 22), Art.INK, false, 2.5)
+			ci.draw_rect(Rect2(-34, -30, 68, 22), Art.pen, false, 2.5)
 			for k in 6:
-				ci.draw_rect(Rect2(-36.0 + k * 12.0, -66, 12, 16), Color(0.9, 0.35, 0.3) if k % 2 == 0 else Color.WHITE)
-			ci.draw_rect(Rect2(-36, -66, 72, 16), Art.INK, false, 2.5)
-			ci.draw_line(Vector2(-32, -50), Vector2(-32, -30), Art.INK, 2.5)
-			ci.draw_line(Vector2(32, -50), Vector2(32, -30), Art.INK, 2.5)
+				ci.draw_rect(Rect2(-36.0 + k * 12.0, -66, 12, 16), Themes.color("overworld", "awning") if k % 2 == 0 else Color.WHITE)
+			ci.draw_rect(Rect2(-36, -66, 72, 16), Art.pen, false, 2.5)
+			ci.draw_line(Vector2(-32, -50), Vector2(-32, -30), Art.pen, 2.5)
+			ci.draw_line(Vector2(32, -50), Vector2(32, -30), Art.pen, 2.5)
 			for side: float in [-1.0, 1.0]:
 				Art.blob(ci, Vector2(side * 22.0, -4), 8.0, 8.0, Color(0.3, 0.25, 0.22))
 			Art.egg(ci, Vector2(-12, -30), 0.5)
@@ -620,63 +655,63 @@ func _paint_prop(ci: Prop, id: String) -> void:
 		"tent":
 			for k in 6:
 				var x0 := -36.0 + k * 12.0
-				ci.draw_colored_polygon(PackedVector2Array([Vector2(x0, -34), Vector2(x0 + 12.0, -34), Vector2(0, -78)]), Color(0.55, 0.4, 0.8) if k % 2 == 0 else Color(1.0, 0.95, 0.8))
-			ci.draw_polyline(PackedVector2Array([Vector2(-36, -34), Vector2(0, -78), Vector2(36, -34)]), Art.INK, 2.5, true)
-			ci.draw_rect(Rect2(-32, -34, 64, 34), Color(1.0, 0.95, 0.8))
-			ci.draw_rect(Rect2(-32, -34, 64, 34), Art.INK, false, 2.5)
+				ci.draw_colored_polygon(PackedVector2Array([Vector2(x0, -34), Vector2(x0 + 12.0, -34), Vector2(0, -78)]), Themes.color("overworld", "tent") if k % 2 == 0 else Themes.color("overworld", "canvas"))
+			ci.draw_polyline(PackedVector2Array([Vector2(-36, -34), Vector2(0, -78), Vector2(36, -34)]), Art.pen, 2.5, true)
+			ci.draw_rect(Rect2(-32, -34, 64, 34), Themes.color("overworld", "canvas"))
+			ci.draw_rect(Rect2(-32, -34, 64, 34), Art.pen, false, 2.5)
 			ci.draw_rect(Rect2(-9, -26, 18, 26), Color(0.3, 0.22, 0.3))
-			ci.draw_line(Vector2(0, -78), Vector2(0, -96), Art.INK, 2.0)
+			ci.draw_line(Vector2(0, -78), Vector2(0, -96), Art.pen, 2.0)
 			ci.draw_colored_polygon(PackedVector2Array([Vector2(0, -96), Vector2(0, -86), Vector2(14.0 + sin(t * 4.0) * 2.0, -91)]), Color(1.0, 0.8, 0.25))
 			if s["starter_done"] and Fair.can_play(s):
 				var bob := absf(sin(t * 3.0)) * 6.0
 				ci.draw_circle(Vector2(30, -70.0 - bob), 11.0, Color(1.0, 0.85, 0.25))
-				ci.draw_arc(Vector2(30, -70.0 - bob), 11.0, 0.0, TAU, 20, Art.INK, 2.0, true)
+				ci.draw_arc(Vector2(30, -70.0 - bob), 11.0, 0.0, TAU, 20, Art.pen, 2.0, true)
 				Art.text(ci, Vector2(30, -64.0 - bob), "!", 17, Art.INK)
 		"heavy_bag":
 			ci.draw_line(Vector2(-22, 0), Vector2(-22, -84), wood, 6.0)
 			ci.draw_line(Vector2(-22, -84), Vector2(12, -84), wood, 6.0)
 			var sway := sin(t * 2.0) * 4.0
-			ci.draw_line(Vector2(10, -84), Vector2(10 + sway, -66), Art.INK, 2.0)
+			ci.draw_line(Vector2(10, -84), Vector2(10 + sway, -66), Art.pen, 2.0)
 			Art.blob(ci, Vector2(10 + sway * 1.6, -42), 13.0, 25.0, Color(0.8, 0.35, 0.3))
 		"long_haul":
-			Art.blob(ci, Vector2(-4, -22), 26.0, 22.0, Color(0.62, 0.62, 0.66))
+			Art.blob(ci, Vector2(-4, -22), 26.0, 22.0, Themes.color("overworld", "boulder"))
 			ci.draw_line(Vector2(18, -18), Vector2(38, -4), wood.darkened(0.2), 4.0)
 			Art.arc(ci, Vector2(-8, -26), 12.0, 9.0, PI, TAU, Color(0.5, 0.5, 0.54), 2.0)
 		"puzzle_box":
 			ci.draw_rect(Rect2(-20, -40, 40, 40), Color(0.5, 0.45, 0.8))
-			ci.draw_rect(Rect2(-20, -40, 40, 40), Art.INK, false, 2.5)
+			ci.draw_rect(Rect2(-20, -40, 40, 40), Art.pen, false, 2.5)
 			Art.text(ci, Vector2(0, -11), "?", 26, Color(1, 0.95, 0.5), true, Art.INK)
 		"hop_course":
 			for k in 3:
 				var hgt := 14.0 + k * 12.0
 				ci.draw_rect(Rect2(-32.0 + k * 22.0, -hgt, 18, hgt), wood)
-				ci.draw_rect(Rect2(-32.0 + k * 22.0, -hgt, 18, hgt), Art.INK, false, 2.0)
+				ci.draw_rect(Rect2(-32.0 + k * 22.0, -hgt, 18, hgt), Art.pen, false, 2.0)
 				Art.blob(ci, Vector2(-23.0 + k * 22.0, -hgt), 9.0, 3.5, wood.lightened(0.3), 0.0, TAU, 2.0)
 		"sprint_track":
-			ci.draw_rect(Rect2(-38, -22, 76, 22), Color(0.78, 0.62, 0.42))
-			ci.draw_rect(Rect2(-38, -22, 76, 22), Art.INK, false, 2.0)
+			ci.draw_rect(Rect2(-38, -22, 76, 22), Themes.color("overworld", "track"))
+			ci.draw_rect(Rect2(-38, -22, 76, 22), Art.pen, false, 2.0)
 			for k in 4:
 				ci.draw_line(Vector2(-28.0 + k * 18.0, -11), Vector2(-18.0 + k * 18.0, -11), Color.WHITE, 2.0)
-			ci.draw_line(Vector2(30, -22), Vector2(30, -62), Art.INK, 2.5)
+			ci.draw_line(Vector2(30, -22), Vector2(30, -62), Art.pen, 2.5)
 			ci.draw_colored_polygon(PackedVector2Array([Vector2(30, -62), Vector2(30, -46), Vector2(8.0 + sin(t * 4.0) * 3.0, -54)]), Color(0.9, 0.3, 0.3))
 		"bed":
-			Art.blob(ci, Vector2(0, -8), 34.0, 12.0, Color(0.4, 0.7, 0.35))
+			Art.blob(ci, Vector2(0, -8), 34.0, 12.0, Themes.color("overworld", "bed"))
 			Art.blob(ci, Vector2(-16, -16), 13.0, 8.0, Color.WHITE)
 			Art.text(ci, Vector2(18.0, -28.0 - fmod(t, 2.0) * 8.0), "z", 14, Color(1, 1, 1, 0.8), true, Art.INK)
 		"bush":
 			for o: Vector2 in [Vector2(-16, -16), Vector2(16, -16), Vector2(0, -30)]:
-				Art.blob(ci, o, 20.0, 18.0, Color(0.3, 0.58, 0.3))
+				Art.blob(ci, o, 20.0, 18.0, Themes.color("overworld", "bush"))
 			for o: Vector2 in [Vector2(-18, -20), Vector2(6, -34), Vector2(18, -12), Vector2(-4, -10)]:
-				ci.draw_circle(o, 3.5, Color(0.9, 0.25, 0.35))
+				ci.draw_circle(o, 3.5, Themes.color("overworld", "berries"))
 		"nest":
-			Art.blob(ci, Vector2(0, -8), 36.0, 13.0, Color(0.8, 0.68, 0.38))
+			Art.blob(ci, Vector2(0, -8), 36.0, 13.0, Themes.color("overworld", "nest"))
 			for i in mini(4, s["eggs"].size()):
 				var first := i == 0
 				Art.egg(ci, Vector2(-24.0 + i * 16.0, -8), 0.7, sin(t * 40.0) * 0.25 * wobble / 0.4 if first else 0.0, crack if first else 0)
 			Art.arc(ci, Vector2(0, -8), 36.0, 13.0, 0.0, PI, Color(0.6, 0.48, 0.25), 4.0)
 		"pot":
-			ci.draw_rect(Rect2(-26, -46, 52, 46), Color(0.35, 0.5, 0.38))
-			ci.draw_rect(Rect2(-26, -46, 52, 46), Art.INK, false, 2.5)
+			ci.draw_rect(Rect2(-26, -46, 52, 46), Themes.color("overworld", "bin"))
+			ci.draw_rect(Rect2(-26, -46, 52, 46), Art.pen, false, 2.5)
 			Art.blob(ci, Vector2(0, -46), 26.0, 7.0, Color(0.3, 0.22, 0.16))
 			for k in 3:
 				var ph := fmod(t * 0.7 + k * 0.33, 1.0)
@@ -754,6 +789,7 @@ func _draw_item(ci: CanvasItem, item: String, at: Vector2) -> void:
 
 
 func _paint_fx(ci: Painter) -> void:
+	Flare.drift(ci, Rect2(0, 54, W, CARD_Y - 54.0), Themes.of("overworld", "ambient"), t)
 	for p in processions:
 		# A tiny procession carries the loser to the Heap, halo wobbling.
 		var k: float = p["p"]
@@ -847,7 +883,7 @@ func _button(text: String, cb: Callable, parent: Node, disabled := false) -> But
 
 func _portrait(look: Dictionary, side := 120.0, pose := {}) -> Painter:
 	var p := Painter.new(func(ci: Painter):
-		ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color(0.58, 0.82, 0.46))
+		ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Themes.color("overworld", "field"))
 		var full := pose.duplicate()
 		full["t"] = t
 		Art.monster(ci, Vector2(ci.size.x / 2.0, ci.size.y * 0.9), side / 100.0, look, full)
@@ -1264,8 +1300,9 @@ func _dig(mon: Dictionary, game: Dictionary, cell: int) -> void:
 
 
 func _paint_dig(ci: Painter, game: Dictionary, done: bool) -> void:
-	var soil := Color(0.45, 0.33, 0.24)
-	ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color(0.5, 0.76, 0.4))
+	Art.use_ink("events")
+	var soil := Themes.color("events", "soil")
+	ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Themes.color("events", "ground"))
 	for i in game["cells"].size():
 		var c := Vector2((i % Fair.SIDE + 0.5) * DIG_CELL.x, (i / Fair.SIDE + 0.62) * DIG_CELL.y)
 		var dug: bool = game["dug"].has(i)
@@ -1488,6 +1525,31 @@ func _smoke() -> void:
 	await _shot("39_fusion")
 	modal.find_children("", "Button", true, false)[2].pressed.emit()
 	await _shot("40_fused", 0.6)
+	await _smoke_themes()
 	assert(Game.load_game())
 	print("smoke: OK")
 	get_tree().quit()
+
+
+## Every theme is well formed, a scope changes alone, and A/B flips both ways.
+func _smoke_themes() -> void:
+	assert(Themes.problems().is_empty(), "\n".join(Themes.problems()))
+	var bad := {"bad": {"overworld": {"skyy": Color.RED, "sun": 3, "heap": {"shape": "cube"}, "ambient": {"count": 5000}}, "events": {"crowd": []}, "monsters": {"palette": [Color.RED]}, "menus": {}}}
+	assert(Themes.check(bad).size() == 7)
+	var was: Dictionary = ThemeSwitcher.sides.duplicate(true)
+	ThemeSwitcher.sides = {"a": {"monsters": "classic", "overworld": "classic", "events": "classic"}, "b": {"monsters": "dusk", "overworld": "dusk", "events": "dusk"}}
+	ThemeSwitcher.use("a")
+	var sky := Themes.color("overworld", "sky")
+	ThemeSwitcher.pick("monsters", "dusk")
+	assert(Themes.color("overworld", "sky") == sky)
+	assert(Themes.monster_color(Data.PALETTES[0]) != Data.PALETTES[0])
+	await _shot("41_theme_monsters_only")
+	ThemeSwitcher.flip_btn.pressed.emit()
+	assert(Themes.color("overworld", "sky") != sky)
+	ThemeSwitcher.picker.visible = true
+	await _shot("42_theme_b")
+	ThemeSwitcher.picker.visible = false
+	ThemeSwitcher.flip()
+	assert(Themes.color("overworld", "sky") == sky)
+	ThemeSwitcher.sides = was
+	ThemeSwitcher.use("a")

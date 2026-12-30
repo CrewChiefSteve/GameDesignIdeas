@@ -18,4 +18,5 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	if paint.is_valid():
+		Art.use_ink()
 		paint.call(self)

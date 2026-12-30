@@ -130,14 +130,15 @@ func _jelly(at: Vector2, kind: String, squish := 1.0) -> void:
 
 
 func _draw() -> void:
+	Art.use_ink("events")
 	var ground := _ground()
-	draw_rect(Rect2(0, 0, size.x, ground), Color(0.6, 0.83, 0.95))
+	draw_rect(Rect2(0, 0, size.x, ground), Themes.color("events", "sky"))
 	for i in 3:
 		var cx := fposmod(t * (8.0 + i * 4.0) + i * 230.0, size.x + 160.0) - 80.0
 		for k in 3:
-			Art.blob(self, Vector2(cx + k * 22.0, 190.0 + i * 70.0 - (6.0 if k == 1 else 0.0)), 24.0, 13.0, Color(1, 1, 1, 0.8), 0.0, TAU, 0.0)
-	draw_rect(Rect2(0, ground, size.x, size.y - ground), Color(0.5, 0.76, 0.4))
-	draw_line(Vector2(0, ground), Vector2(size.x, ground), Color(0.36, 0.62, 0.3), 3.0)
+			Art.blob(self, Vector2(cx + k * 22.0, 190.0 + i * 70.0 - (6.0 if k == 1 else 0.0)), 24.0, 13.0, Themes.color("events", "cloud"), 0.0, TAU, 0.0)
+	draw_rect(Rect2(0, ground, size.x, size.y - ground), Themes.color("events", "ground"))
+	draw_line(Vector2(0, ground), Vector2(size.x, ground), Themes.color("events", "ground_edge"), 3.0)
 	for s in splats:
 		var col := Color(0.5, 0.52, 0.3) if s["kind"] == "rotten" else (Color(1.0, 0.82, 0.25) if s["kind"] == "gold" else Color(0.95, 0.45, 0.6))
 		col.a = s["t"] / 0.6

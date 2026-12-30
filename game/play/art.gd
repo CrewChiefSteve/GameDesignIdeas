@@ -5,7 +5,14 @@ extends RefCounted
 ## stat part), temperament (eyes), mood (mouth), rarest trait (glow).
 
 const INK := Color(0.13, 0.11, 0.14)
-const GLOW := [Color(0.4, 0.7, 1.0, 0.3), Color(0.75, 0.45, 1.0, 0.35), Color(1.0, 0.8, 0.2, 0.45)]
+
+## Outline colour for whatever is being drawn. Every _draw that uses this class
+## sets it first, with use_ink(). Text, eyes and mouths always use INK.
+static var pen := INK
+
+
+static func use_ink(scope := "") -> void:
+	pen = INK if scope == "" else Themes.color(scope, "ink")
 
 
 static func text(ci: CanvasItem, pos: Vector2, s: String, size := 14, color := INK, center := true, outline := Color(0, 0, 0, 0)) -> void:
@@ -35,7 +42,7 @@ static func blob(ci: CanvasItem, c: Vector2, rx: float, ry: float, col: Color, f
 	ci.draw_colored_polygon(pts, col)
 	if line > 0.0:
 		pts.append(pts[0])
-		ci.draw_polyline(pts, INK, line, true)
+		ci.draw_polyline(pts, pen, line, true)
 
 
 static func arc(ci: CanvasItem, c: Vector2, rx: float, ry: float, from: float, to: float, col: Color, width := 2.0) -> void:
@@ -57,19 +64,21 @@ static func egg(ci: CanvasItem, foot: Vector2, s: float, tilt := 0.0, cracks := 
 		ci.draw_circle(spot * s, 2.2 * s, Color(0.8, 0.7, 0.5))
 	for k in cracks:
 		var x := (-8.0 + 8.0 * k) * s
-		ci.draw_polyline(PackedVector2Array([Vector2(x, -30.0 * s), Vector2(x + 4.0 * s, -24.0 * s), Vector2(x - 1.0 * s, -19.0 * s), Vector2(x + 3.0 * s, -13.0 * s)]), INK, 2.0, true)
+		ci.draw_polyline(PackedVector2Array([Vector2(x, -30.0 * s), Vector2(x + 4.0 * s, -24.0 * s), Vector2(x - 1.0 * s, -19.0 * s), Vector2(x + 3.0 * s, -13.0 * s)]), pen, 2.0, true)
 	ci.draw_set_transform(Vector2.ZERO, 0.0)
 
 
 ## Draws a monster standing on `foot`. `s` is 1.0 for a body about 60 px wide.
 ## pose keys: t, walk (0-1), squash, facing, lift, blink, sleep, mouth, halo, ghost.
 static func monster(ci: CanvasItem, foot: Vector2, s: float, look: Dictionary, pose := {}) -> void:
+	var outer_pen := pen
+	use_ink("monsters")
 	var t: float = pose.get("t", 0.0)
 	var walk: float = pose.get("walk", 0.0)
 	var squash: float = pose.get("squash", 1.0)
 	var facing: float = pose.get("facing", 1.0)
 	var lift: float = pose.get("lift", 0.0)
-	var col: Color = look.get("color", Color.GRAY)
+	var col: Color = Themes.monster_color(look.get("color", Color.GRAY))
 	if pose.get("ghost", false):
 		col = Color(0.72, 0.72, 0.76)
 	var hatchling: bool = look.get("stage", "adult") == "hatchling"
@@ -96,7 +105,9 @@ static func monster(ci: CanvasItem, foot: Vector2, s: float, look: Dictionary, p
 	var base := foot - Vector2(0, lift)
 	var marking: int = look.get("marking", -1)
 	if marking >= 2:
-		ci.draw_circle(base + Vector2(0, -h), maxf(w, h) * (1.5 + 0.08 * sin(t * 3.0)), GLOW[marking - 2])
+		var reach := maxf(w, h) * (1.5 + 0.08 * sin(t * 3.0))
+		ci.draw_circle(base + Vector2(0, -h), reach, Themes.of("monsters", "glow")[marking - 2])
+		Flare.orbit(ci, base + Vector2(0, -h), reach, Themes.of("monsters", "aura"), t, s)
 	var step := sin(t * 12.0) * walk
 	var dark := col.darkened(0.22)
 	var light := col.lightened(0.35)
@@ -111,13 +122,13 @@ static func monster(ci: CanvasItem, foot: Vector2, s: float, look: Dictionary, p
 				var swing := step * 5.0 * s * (1.0 if i % 2 == 0 else -1.0)
 				var tip := base + Vector2(dx * w * 0.8 + swing, 0)
 				var knee := body + Vector2(dx * w * 0.55, -h * 0.15)
-				ci.draw_polyline(PackedVector2Array([body + Vector2(dx * w * 0.25, 0), knee, tip]), INK, 2.5, true)
+				ci.draw_polyline(PackedVector2Array([body + Vector2(dx * w * 0.25, 0), knee, tip]), pen, 2.5, true)
 				blob(ci, tip, 4.0 * s, 1.8 * s, light, 0.0, TAU, 1.5)
 				i += 1
 			for side: float in [-1.0, 1.0]:
 				var root := body + Vector2(side * w * 0.25, -h * 0.6)
 				var top := root + Vector2(side * 5.0 * s + sin(t * 2.0 + side) * 2.0 * s, -11.0 * s)
-				ci.draw_line(root, top, INK, 2.0, true)
+				ci.draw_line(root, top, pen, 2.0, true)
 				ci.draw_circle(top, 2.6 * s, light)
 			blob(ci, body, w * 0.72, h * 0.7, col)
 			blob(ci, body + Vector2(0, h * 0.25), w * 0.42, h * 0.28, light, 0.0, TAU, 0.0)
@@ -126,7 +137,7 @@ static func monster(ci: CanvasItem, foot: Vector2, s: float, look: Dictionary, p
 			# An armoured dome with stubby legs and a mushroom cap.
 			for dx: float in [-0.55, 0.55]:
 				var up := maxf(0.0, step * dx * 2.0) * 3.0 * s
-				ci.draw_rect(Rect2(base + Vector2(dx * w - 5.0 * s, -8.0 * s - up), Vector2(10.0 * s, 8.0 * s)), INK)
+				ci.draw_rect(Rect2(base + Vector2(dx * w - 5.0 * s, -8.0 * s - up), Vector2(10.0 * s, 8.0 * s)), pen)
 			var c := base + Vector2(0, -6.0 * s)
 			blob(ci, c, w, h * 1.5, col, PI, TAU)
 			for k: float in [0.62, 0.28]:
@@ -166,12 +177,12 @@ static func monster(ci: CanvasItem, foot: Vector2, s: float, look: Dictionary, p
 			var pts := PackedVector2Array()
 			for k in 6:
 				pts.append(back + Vector2(-facing * k * 3.5 * s, (4.0 if k % 2 == 0 else -4.0) * s + sin(t * 5.0) * k * 0.6))
-			ci.draw_polyline(pts, INK, 2.5, true)
+			ci.draw_polyline(pts, pen, 2.5, true)
 		"stamina":
 			for side: float in [-1.0, 1.0]:
 				ci.draw_circle(face + Vector2(side * 13.0 * s, 4.0 * s), 3.5 * s, Color(1.0, 0.55, 0.55, 0.7))
 		"wits":
-			ci.draw_line(face + Vector2(0, -9.0 * s), face + Vector2(0, -18.0 * s), INK, 2.0, true)
+			ci.draw_line(face + Vector2(0, -9.0 * s), face + Vector2(0, -18.0 * s), pen, 2.0, true)
 			ci.draw_circle(face + Vector2(0, -20.0 * s), (3.5 + sin(t * 4.0) * 0.8) * s, Color(1.0, 0.95, 0.5))
 
 	# Eyes show temperament.
@@ -207,3 +218,4 @@ static func monster(ci: CanvasItem, foot: Vector2, s: float, look: Dictionary, p
 		ci.draw_line(m + Vector2(-4.0 * s, 0), m + Vector2(4.0 * s, 0), INK, 2.0, true)
 	if pose.get("halo", false):
 		arc(ci, face + Vector2(0, -h * 0.9 - 10.0 * s), 10.0 * s, 3.5 * s, 0.0, TAU, Color(1.0, 0.85, 0.2), 3.0)
+	pen = outer_pen

@@ -123,19 +123,20 @@ func _on_ramp(metres: float) -> Vector2:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.6, 0.83, 0.95))
+	Art.use_ink("events")
+	draw_rect(Rect2(Vector2.ZERO, size), Themes.color("events", "sky"))
 	for i in 3:
 		var cx := fposmod(t * (8.0 + i * 4.0) + i * 230.0 - shown * 6.0, size.x + 160.0) - 80.0
 		for k in 3:
-			Art.blob(self, Vector2(cx + k * 22.0, 180.0 + i * 64.0 - (6.0 if k == 1 else 0.0)), 24.0, 13.0, Color(1, 1, 1, 0.8), 0.0, TAU, 0.0)
+			Art.blob(self, Vector2(cx + k * 22.0, 180.0 + i * 64.0 - (6.0 if k == 1 else 0.0)), 24.0, 13.0, Themes.color("events", "cloud"), 0.0, TAU, 0.0)
 	# The ramp: a hillside filled below the slope line, with a post every metre.
 	var a := _on_ramp(shown - 30.0)
 	var b := _on_ramp(shown + 30.0)
-	draw_colored_polygon(PackedVector2Array([a, b, Vector2(b.x, a.y)]), Color(0.5, 0.76, 0.4))
-	draw_line(a, b, Color(0.36, 0.62, 0.3), 4.0)
+	draw_colored_polygon(PackedVector2Array([a, b, Vector2(b.x, a.y)]), Themes.color("events", "ground"))
+	draw_line(a, b, Themes.color("events", "ground_edge"), 4.0)
 	for m in range(maxi(0, int(shown) - 12), int(shown) + 14):
 		var p := _on_ramp(m)
-		draw_line(p, p + Vector2(0, 10), Color(0.36, 0.62, 0.3), 2.0)
+		draw_line(p, p + Vector2(0, 10), Themes.color("events", "ground_edge"), 2.0)
 		if m > 0 and m % 5 == 0:
 			Art.text(self, p + Vector2(0, 30), "%d m" % m, 13, Color.WHITE, true, Art.INK)
 	for mark in [[Data.SHOVE_SILVER, "Silver", Color(0.85, 0.87, 0.92)], [Data.SHOVE_GOLD, "Gold", Color(1.0, 0.82, 0.25)]]:
@@ -152,11 +153,11 @@ func _draw() -> void:
 	var rock := _boulder() - SLOPE * back + Vector2(randf_range(-2, 2), randf_range(-2, 2)) * (1.0 if slip > 0.0 else 0.0)
 	var foot := _boulder() + Vector2(0, 34) - SLOPE * (58.0 + back - push)
 	Art.monster(self, foot, 1.3, Monsters.look(mon), {"t": t, "facing": 1.0, "walk": 1.0 if lunge > 0.0 else 0.0, "squash": 0.85 if slip > 0.0 else 1.0, "mouth": "open" if lunge > 0.0 or slip > 0.0 else ""})
-	Art.blob(self, rock, 36.0, 34.0, Color(0.62, 0.62, 0.66))
+	Art.blob(self, rock, 36.0, 34.0, Themes.color("events", "boulder"))
 	var roll := shown * 1.1
 	for k in 3:
 		var spot := Vector2(cos(roll + k * 2.1), sin(roll + k * 2.1)) * 17.0
-		Art.blob(self, rock + spot, 6.0, 5.0, Color(0.5, 0.5, 0.54), 0.0, TAU, 1.5)
+		Art.blob(self, rock + spot, 6.0, 5.0, Themes.color("events", "boulder_spots"), 0.0, TAU, 1.5)
 	# The beat: a ring closes on the boulder and should be tapped as it lands.
 	if not over:
 		var ring := Color(1, 1, 1, 0.9) if flash <= 0.0 else flash_col

@@ -61,7 +61,39 @@ Platinum and Legend cups, Apex evolution, Essences and habitat parts, hybrid bod
 | `ui/` | The first, menu-driven front end over the same rules |
 | `sim/fair.gd`, `sim/catch_sim.gd`, `sim/wobble_sim.gd`, `sim/shove_sim.gd`, `sim/hum_sim.gd` | Daily Fair rules: Heap Dig, the reward roll, and the Jelly Catch, Egg Wobble, Boulder Shove and Kazoo Choir sims. Odds are in `sim/data.gd` |
 | `play/sfx.gd` | Autoload `Sfx`: minigame sounds, synthesised at startup (no audio files), and the mute button |
+| `play/themes.gd` | Every themeable value, and the themes |
+| `play/flare.gd` | Themed particles: the shapes, the motions and the caps |
+| `play/theme_switcher.gd` | Autoload `ThemeSwitcher`: the A/B chip and picker, in debug builds |
 | `tools/balance.gd` | Headless balance report |
+
+## Themes
+
+A theme changes how the game looks, never how it plays. Three scopes each pick their own theme:
+
+| Scope | What it repaints |
+| --- | --- |
+| `monsters` | Body colours, outlines, rarity glow, and a flare circling rare monsters. Shapes, eyes and mouths stay, because they show family, stats, temperament and mood |
+| `overworld` | The garden, its stations, the Great Heap, and a flare drifting over it all |
+| `events` | Sprint Race, Brawl and the Daily Fair games, with confetti and hit flares |
+
+**Comparing two looks.** Debug builds show an A/B chip on the right edge of every screen. Tap it to flip between look A and look B mid-game. The dots under it choose each look's theme per scope; "Copy the other look here" makes both sides match, so you can then change one scope and test only that. Choices are remembered between runs. Release builds hide the chip and show `Themes.picks`. This compares looks on one device: it doesn't split players into groups or record results.
+
+To start in a given look, for that run only:
+
+```bash
+godot --path game -- --theme=dusk
+```
+
+```bash
+godot --path game -- --theme=monsters:dusk,events:dusk
+```
+
+**Adding a theme.** Add an entry to `THEMES` in `play/themes.gd` with only the values it changes; `BASE` lists them all with their Classic look. The heap and the flares take a few fixed options:
+
+- **Heap:** `shape` (`mound` or `cone`), `fill`, `layers`, `scraps` and `eyes` colours, a pulsing `glow`, and `twinkle`.
+- **Flares** (`heap_flare`, `ambient`, `aura`, `confetti`, `impact`): `shape` (`none`, `puff`, `spark`, `flake`, `leaf`, `heart`, `paper`, `line`), `colors`, `count` (up to 80) and `size` (up to 14). `ambient` also has `drift` and `sway`.
+
+A misspelt setting or an out-of-range value is reported as an error at startup and fails the smoke test. Menus, the top bar and the monster card aren't themed yet, and nor is the older `ui/` build.
 
 ## Balance report
 

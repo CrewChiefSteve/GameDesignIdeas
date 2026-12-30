@@ -22,6 +22,7 @@ config/features=PackedStringArray("4.7", "Mobile")
 
 Game="*res://state.gd"
 Sfx="*res://play/sfx.gd"
+ThemeSwitcher="*res://play/theme_switcher.gd"
 
 [display]
 
