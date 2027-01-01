@@ -2,8 +2,9 @@ extends Node
 ## Autoload "ThemeSwitcher": decides which themes are on screen.
 ##
 ## Players choose Light, Dark or Same as device in the garden's Display panel.
-## Dark stands in for Classic only: a scope showing any other theme keeps it, so
-## a holiday look isn't lost at night.
+## On a holiday (see Holidays) its theme shows too, unless they turn that off.
+## Both stand in for Classic only, and the holiday goes first: a scope the holiday
+## leaves out, such as the menus, can still be Dark.
 ##
 ## Testers also get a way to compare two looks, A and B, on a live game.
 ## Each side holds a theme for every scope. The A/B chip on the right edge flips
@@ -11,6 +12,7 @@ extends Node
 ## only: a release build shows Themes.picks as shipped.
 ##   godot --path game -- --theme=dusk
 ##   godot --path game -- --theme=monsters:dusk,events:dusk
+##   godot --path game -- --date=2027-03-28
 
 ## The look on screen changed. Anything drawn every frame needs no telling.
 signal changed
@@ -24,6 +26,9 @@ var sides := {
 }
 var active := "a"
 var mode := "device"
+var holidays := true
+var holiday := ""  # the holiday theme on screen, if any
+var fake_date := {}
 var shipped := {}
 var device_was_dark := false
 var flip_btn: Button
@@ -44,6 +49,7 @@ func _ready() -> void:
 		_load()
 	else:
 		mode = "light"
+		holidays = false
 	if OS.is_debug_build():
 		for line in Themes.problems():
 			push_error("Theme " + line)
@@ -52,7 +58,12 @@ func _ready() -> void:
 				# A look asked for by hand is for this run only, and shown as asked.
 				remember = false
 				mode = "light"
+				holidays = false
 				_from_arg(arg.trim_prefix("--theme="))
+			elif arg.begins_with("--date="):
+				fake_date = Holidays.parse(arg.trim_prefix("--date="))
+				if fake_date.is_empty():
+					push_error("%s: use a real date, such as --date=2027-03-28" % arg)
 		_build()
 	# The system may call back from another thread, so wait for the next frame.
 	DisplayServer.set_system_theme_change_callback(_on_device_theme)
@@ -69,9 +80,10 @@ func _exit_tree() -> void:
 
 
 func _notification(what: int) -> void:
-	# Catches a change made while the game was in the background.
-	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_node_ready() and device_dark() != device_was_dark:
-		refresh()
+	# Catches a change made, or a day passed, while the game was in the background.
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_node_ready():
+		if device_dark() != device_was_dark or current_holiday() != holiday:
+			refresh()
 
 
 func device_dark() -> bool:
@@ -88,14 +100,31 @@ func set_mode(id: String) -> void:
 	_save()
 
 
+func set_holidays(on: bool) -> void:
+	holidays = on
+	refresh()
+	_save()
+
+
+## The holiday theme to show today, or "" for none.
+func current_holiday() -> String:
+	if not holidays:
+		return ""
+	return Holidays.on(Time.get_date_dict_from_system() if fake_date.is_empty() else fake_date)
+
+
 ## Puts the chosen look on screen.
 func refresh() -> void:
 	device_was_dark = device_dark()
 	var picks: Dictionary = (sides[active] if OS.is_debug_build() else shipped).duplicate()
-	if is_dark():
-		for scope in picks:
-			if picks[scope] == "classic":
-				picks[scope] = "dark"
+	holiday = current_holiday()
+	for scope in picks:
+		if picks[scope] != "classic":
+			continue
+		if holiday != "" and Themes.THEMES[holiday].has(scope):
+			picks[scope] = holiday
+		elif is_dark():
+			picks[scope] = "dark"
 	Themes.picks = picks
 	changed.emit()
 
@@ -145,6 +174,7 @@ func _load() -> void:
 		return
 	if MODES.has(cfg.get_value("player", "mode", "")):
 		mode = cfg.get_value("player", "mode")
+	holidays = cfg.get_value("player", "holidays", true) != false
 	for side in sides:
 		var saved: Variant = cfg.get_value("ab", side, {})
 		if saved is Dictionary:
@@ -164,6 +194,7 @@ func _save() -> void:
 		cfg.set_value("ab", side, sides[side])
 	cfg.set_value("ab", "active", active)
 	cfg.set_value("player", "mode", mode)
+	cfg.set_value("player", "holidays", holidays)
 	cfg.save(SETTINGS)
 
 

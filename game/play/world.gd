@@ -990,6 +990,14 @@ func _display_panel() -> void:
 		b.button_group = group
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.button_pressed = ThemeSwitcher.mode == id
+	var festive := _button("", func(): pass, box)
+	festive.toggle_mode = true
+	festive.button_pressed = ThemeSwitcher.holidays
+	var say := func(on: bool): festive.text = "Holiday looks: %s" % ("on" if on else "off")
+	say.call(festive.button_pressed)
+	festive.toggled.connect(func(on: bool):
+		say.call(on)
+		ThemeSwitcher.set_holidays(on))
 	var most := ScreenSize.limit()
 	if most <= 1.0:
 		_label("The game is already as big as this screen has room for.", 14, DIM, box)
@@ -1733,6 +1741,24 @@ func _smoke_themes() -> void:
 	assert(ThemeSwitcher.is_dark() == ThemeSwitcher.device_dark())
 	ThemeSwitcher.set_mode("light")
 	assert(Themes.color("overworld", "sky") == sky)
+	# Every holiday starts and ends on the right day, over New Year too.
+	for day in [["2026-12-11", ""], ["2026-12-12", "christmas"], ["2026-12-31", "christmas"], ["2027-01-01", "christmas"], ["2027-01-02", "christmas"], ["2027-01-03", ""],
+			["2027-10-19", ""], ["2027-10-20", "halloween"], ["2027-10-31", "halloween"], ["2027-11-01", ""],
+			["2027-03-20", ""], ["2027-03-21", "easter"], ["2027-03-29", "easter"], ["2027-03-30", ""],
+			["2028-04-08", ""], ["2028-04-09", "easter"], ["2028-04-17", "easter"], ["2028-04-18", ""], ["2028-02-29", ""]]:
+		assert(Holidays.on(Holidays.parse(day[0])) == day[1], day[0])
+	assert(Holidays.parse("2027-02-29").is_empty() and Holidays.parse("soon").is_empty())
+	for id in Holidays.DATES:
+		assert(Themes.THEMES.has(id))
+	# A holiday goes before Dark, and neither replaces a theme that was picked.
+	ThemeSwitcher.fake_date = Holidays.parse("2026-12-25")
+	ThemeSwitcher.set_mode("dark")
+	ThemeSwitcher.set_holidays(true)
+	assert(Themes.picks == {"monsters": "dusk", "overworld": "christmas", "events": "christmas", "menus": "dark"})
+	ThemeSwitcher.set_holidays(false)
+	assert(Themes.picks["overworld"] == "dark")
+	ThemeSwitcher.set_mode("light")
+	ThemeSwitcher.fake_date = {}
 	# An open panel takes on a new theme at once.
 	_grove_panel()
 	var button: Button = modal.find_children("", "Button", true, false)[0]
