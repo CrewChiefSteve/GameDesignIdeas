@@ -21,7 +21,7 @@ This opens the interactive garden (`play/`). Everything happens on one live scre
 - **Drag a monster to the Sanctuary** to retire it. Retirees wear a medal; drop one on a trainee to coach it.
 - **Tap** a monster to poke it, its card to rename it, and the market, grove or sanctuary to open them.
 
-- **Tap the AA button** at the top right for display settings: Light, Dark or Same as device, and a slider that makes everything bigger. The slider goes as far as the screen has room for: about 175% on a square handheld, and nothing on a tall narrow phone, where the game already fits edge to edge. Each device keeps its own setting. To try one on a computer: `godot --path game --resolution 720x720 -- --size=1.5`.
+- **Tap the AA button** at the top right for display settings: Light, Dark or Same as device, holiday looks on or off, and a slider that makes everything bigger. The slider goes as far as the screen has room for: about 175% on a square handheld, and nothing on a tall narrow phone, where the game already fits edge to edge. Each device keeps its own setting. To try one on a computer: `godot --path game --resolution 720x720 -- --size=1.5`.
 
 The first, menu-driven build is still there:
 
@@ -80,9 +80,25 @@ A theme changes how the game looks, never how it plays. Four scopes each pick th
 | `events` | Sprint Race, Brawl and the Daily Fair games, with confetti and hit flares |
 | `menus` | Panels, buttons, the top bar, the monster card, messages, and the headers of matches and fair games |
 
-**Dark mode.** Players choose Light, Dark or Same as device (the default) in the Display panel. Light shows the themes the build ships with. Dark swaps in the Dark theme wherever a scope would show Classic, and leaves any other theme alone. That includes looks A and B below, so set Light when comparing anything with Classic.
+**Dark mode.** Players choose Light, Dark or Same as device (the default) in the Display panel. Light shows the themes the build ships with. Dark swaps in the Dark theme wherever a scope would show Classic, and leaves any other theme alone. That includes looks A and B below, so set Light, and turn holiday looks off, when comparing anything with Classic.
 
-There are three themes: **Classic**; **Dark**, which covers all four scopes; and **Dusk**, which leaves the menus as they are in Classic.
+**Holidays.** A holiday theme switches itself on and off by the device's date, both days included:
+
+| Theme | Days | The Heap becomes |
+| --- | --- | --- |
+| Christmas | 12 December to 2 January | A tree with twinkling lights |
+| Halloween | 20 to 31 October | A lit pumpkin |
+| Easter | Palm Sunday to Easter Monday (Western Easter) | A painted egg |
+
+Dates are in `play/holidays.gd`. The date is checked at startup and when the player returns to the game. Like Dark, a holiday only replaces Classic, and it goes before Dark. Holiday themes leave the menus out, so those stay Light or Dark. Players can turn off "Holiday looks" in the Display panel.
+
+To preview a holiday, pick its theme behind the dots on the A/B chip or use `--theme=` (both below). To check the dates themselves, pretend it is another day, for that run only (debug builds):
+
+```bash
+godot --path game -- --date=2027-03-28
+```
+
+The other themes are **Classic**; **Dark**, which covers all four scopes; and **Dusk**, which leaves the menus as they are in Classic.
 
 **Comparing two looks.** Debug builds show an A/B chip on the right edge of every screen. Tap it to flip between look A and look B mid-game. The dots under it choose each look's theme per scope; "Copy the other look here" makes both sides match, so you can then change one scope and test only that. Choices are remembered between runs. Release builds hide the chip and show `Themes.picks`. This compares looks on one device: it doesn't split players into groups or record results.
 
