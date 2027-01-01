@@ -83,8 +83,7 @@ func _process(d: float) -> void:
 		f["t"] -= d
 		f["pos"] += Vector2(0, -40.0 * d)
 	floaters = floaters.filter(func(f): return f["t"] > 0.0)
-	cont_btn.position = Vector2(40, size.y - 120.0)
-	cont_btn.size = Vector2(size.x - 80.0, 90)
+	ScreenSize.place_continue(cont_btn, size)
 	if not over:
 		var i := sim.next_beat()
 		if auto and i >= 0 and not sim.judged[i] and sim.time + d >= sim.beats[i]:
@@ -186,8 +185,8 @@ func _draw() -> void:
 	Art.text(self, Vector2(size.x - 40.0 - ThemeDB.fallback_font.get_string_size(clock, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x, 100), clock, 17, Color.WHITE, false)
 	if over:
 		var tier := sim.result()
-		Art.text(self, Vector2(size.x / 2.0, 200), "%s RESULT!" % Data.FAIR_RESULTS[tier].to_upper(), 38, Color(1.0, 0.9, 0.3) if tier > 0 else Color.WHITE, true, Art.INK)
-		Art.text(self, Vector2(size.x / 2.0, 240), "%d metres up the ramp" % sim.score(), 17, Color.WHITE, true, Art.INK)
+		Art.text(self, Vector2(size.x / 2.0, 160.0 if ScreenSize.short(size.y) else 200.0), "%s RESULT!" % Data.FAIR_RESULTS[tier].to_upper(), 38, Color(1.0, 0.9, 0.3) if tier > 0 else Color.WHITE, true, Art.INK)
+		Art.text(self, Vector2(size.x / 2.0, 190.0 if ScreenSize.short(size.y) else 240.0), "%d metres up the ramp" % sim.score(), 17, Color.WHITE, true, Art.INK)
 	else:
 		Art.text(self, Vector2(size.x / 2.0, size.y - 60.0), "Tap as the yellow ring lands on the boulder", 15, Color.WHITE, true, Art.INK)
 		if sim.streak >= 3:
