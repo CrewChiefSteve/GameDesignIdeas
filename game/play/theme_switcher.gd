@@ -1,18 +1,31 @@
 extends Node
-## Autoload "ThemeSwitcher": compares two looks, A and B, on a live game.
+## Autoload "ThemeSwitcher": decides which themes are on screen.
+##
+## Players choose Light, Dark or Same as device in the garden's Display panel.
+## Dark stands in for Classic only: a scope showing any other theme keeps it, so
+## a holiday look isn't lost at night.
+##
+## Testers also get a way to compare two looks, A and B, on a live game.
 ## Each side holds a theme for every scope. The A/B chip on the right edge flips
 ## between them on any screen; the dots under it open the picker. Debug builds
 ## only: a release build shows Themes.picks as shipped.
 ##   godot --path game -- --theme=dusk
 ##   godot --path game -- --theme=monsters:dusk,events:dusk
 
+## The look on screen changed. Anything drawn every frame needs no telling.
+signal changed
+
 const SETTINGS := "user://themes.cfg"
+const MODES := {"light": "Light", "dark": "Dark", "device": "Same as device"}
 
 var sides := {
-	"a": {"monsters": "classic", "overworld": "classic", "events": "classic"},
-	"b": {"monsters": "dusk", "overworld": "dusk", "events": "dusk"},
+	"a": {"monsters": "classic", "overworld": "classic", "events": "classic", "menus": "classic"},
+	"b": {"monsters": "dusk", "overworld": "dusk", "events": "dusk", "menus": "classic"},
 }
 var active := "a"
+var mode := "device"
+var shipped := {}
+var device_was_dark := false
 var flip_btn: Button
 var picker: PanelContainer
 var row: HBoxContainer
@@ -24,21 +37,67 @@ var remember := true
 
 
 func _ready() -> void:
-	if not OS.is_debug_build():
-		return
-	for line in Themes.problems():
-		push_error("Theme " + line)
+	shipped = Themes.picks.duplicate()
 	var args := OS.get_cmdline_user_args()
 	remember = not args.has("--smoke")
 	if remember:
 		_load()
-	for arg in args:
-		if arg.begins_with("--theme="):
-			# A look asked for by hand is for this run only.
-			remember = false
-			_from_arg(arg.trim_prefix("--theme="))
-	_build()
-	_show(active)
+	else:
+		mode = "light"
+	if OS.is_debug_build():
+		for line in Themes.problems():
+			push_error("Theme " + line)
+		for arg in args:
+			if arg.begins_with("--theme="):
+				# A look asked for by hand is for this run only, and shown as asked.
+				remember = false
+				mode = "light"
+				_from_arg(arg.trim_prefix("--theme="))
+		_build()
+	# The system may call back from another thread, so wait for the next frame.
+	DisplayServer.set_system_theme_change_callback(_on_device_theme)
+	refresh()
+
+
+func _on_device_theme() -> void:
+	refresh.call_deferred()
+
+
+func _exit_tree() -> void:
+	# Left in place, the callback outlives the scripts and crashes on quitting.
+	DisplayServer.set_system_theme_change_callback(Callable())
+
+
+func _notification(what: int) -> void:
+	# Catches a change made while the game was in the background.
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_node_ready() and device_dark() != device_was_dark:
+		refresh()
+
+
+func device_dark() -> bool:
+	return DisplayServer.is_dark_mode_supported() and DisplayServer.is_dark_mode()
+
+
+func is_dark() -> bool:
+	return mode == "dark" or (mode == "device" and device_dark())
+
+
+func set_mode(id: String) -> void:
+	mode = id
+	refresh()
+	_save()
+
+
+## Puts the chosen look on screen.
+func refresh() -> void:
+	device_was_dark = device_dark()
+	var picks: Dictionary = (sides[active] if OS.is_debug_build() else shipped).duplicate()
+	if is_dark():
+		for scope in picks:
+			if picks[scope] == "classic":
+				picks[scope] = "dark"
+	Themes.picks = picks
+	changed.emit()
 
 
 func use(side: String) -> void:
@@ -48,12 +107,12 @@ func use(side: String) -> void:
 
 func _show(side: String) -> void:
 	active = side
-	Themes.picks = sides[side].duplicate()
 	flip_btn.text = side.to_upper()
 	for id in side_btns:
 		side_btns[id].set_pressed_no_signal(id == side)
 	for scope in menus:
 		menus[scope].select(Themes.THEMES.keys().find(sides[side][scope]))
+	refresh()
 
 
 func flip() -> void:
@@ -84,8 +143,13 @@ func _load() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) != OK:
 		return
+	if MODES.has(cfg.get_value("player", "mode", "")):
+		mode = cfg.get_value("player", "mode")
 	for side in sides:
 		var saved: Variant = cfg.get_value("ab", side, {})
+		if saved is Dictionary:
+			# Settings saved before a scope existed are Classic there.
+			saved = {"menus": "classic"}.merged(saved, true)
 		if Themes.valid_picks(saved):
 			sides[side] = saved
 	if sides.has(cfg.get_value("ab", "active", "")):
@@ -99,6 +163,7 @@ func _save() -> void:
 	for side in sides:
 		cfg.set_value("ab", side, sides[side])
 	cfg.set_value("ab", "active", active)
+	cfg.set_value("player", "mode", mode)
 	cfg.save(SETTINGS)
 
 
@@ -183,3 +248,4 @@ func _build() -> void:
 	_chip(box, "Copy the other look here", "", func():
 		sides[active] = sides["b" if active == "a" else "a"].duplicate()
 		use(active))
+	_show(active)
