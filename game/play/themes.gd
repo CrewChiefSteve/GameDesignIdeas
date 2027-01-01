@@ -1,7 +1,7 @@
 class_name Themes
 extends RefCounted
-## Appearance themes. Each scope (monsters, overworld, events) picks its theme
-## on its own, so one change can be compared while the rest stays put.
+## Appearance themes. Each scope (monsters, overworld, events, menus) picks its
+## theme on its own, so one change can be compared while the rest stays put.
 ##
 ## BASE holds every themeable value with its Classic look. A theme lists only
 ## what it changes; everything else falls back to BASE. Themes are paint only:
@@ -11,8 +11,17 @@ extends RefCounted
 ## Values that are dictionaries (the heap and the flares) are merged key by key.
 ## Their options are deliberately few: see HEAP_SHAPES and Flare.
 
-const SCOPES := ["monsters", "overworld", "events"]
+const SCOPES := ["monsters", "overworld", "events", "menus"]
 const HEAP_SHAPES := ["mound", "cone"]
+
+## Text on its background in menus: [text, backgrounds]. check() holds each pair
+## to READABLE, the usual contrast minimum for small text (WCAG AA).
+const READABLE := 4.5
+const TEXT_PAIRS := [
+	["text", ["panel", "bar", "button_pressed"]], ["dim", ["panel", "bar"]],
+	["good", ["panel", "bar"]], ["warn", ["panel", "bar"]], ["button_text", ["button", "button_hover"]],
+	["silver", ["bar"]], ["gold", ["bar"]],
+]
 
 const BASE := {
 	"monsters": {
@@ -85,6 +94,34 @@ const BASE := {
 		"confetti": {"shape": "paper", "colors": Data.PALETTES, "count": 70, "size": 5.0},
 		"impact": {"shape": "line", "colors": [Color(1, 1, 0.6)], "count": 6, "size": 4.0},
 	},
+	# Panels, buttons, the top bar, the monster card, and match and fair headers.
+	# Text drawn over a scene keeps its own white with a dark outline.
+	"menus": {
+		"text": Color.WHITE,
+		"dim": Color(0.8, 0.8, 0.83),
+		"good": Color(0.65, 0.9, 0.65),
+		"warn": Color(1.0, 0.6, 0.5),
+		"bar": Color(0.13, 0.12, 0.16),  # top bar, card, headers and messages
+		"panel": Color(0.14, 0.13, 0.18),
+		"panel_edge": Color(1, 1, 1, 0.25),
+		"shade": Color(0, 0, 0, 0.6),  # over the garden, behind a panel
+		"button": Color(0.27, 0.3, 0.42),
+		"button_hover": Color(0.33, 0.37, 0.52),
+		"button_pressed": Color(0.2, 0.5, 0.45),
+		"button_disabled": Color(0.2, 0.2, 0.25),
+		"button_text": Color(0.875, 0.875, 0.875),
+		"slot": Color(1, 1, 1, 0.1),  # the food and ball tray
+		"slot_edge": Color(1, 1, 1, 0.4),
+		"meter": Color(0, 0, 0, 0.35),  # the empty part of a bar on the card
+		"score": Color(0.25, 0.25, 0.28),  # the same, in a header
+		"stat": Color(0.55, 0.8, 1.0),
+		"fatigue": Color(0.9, 0.8, 0.4),
+		"prime": Color(0.75, 0.6, 0.9),
+		"action": Color(1.0, 0.85, 0.25),
+		"action_used": Color(1, 1, 1, 0.15),
+		"silver": Color(0.85, 0.87, 0.92),
+		"gold": Color(1.0, 0.82, 0.25),
+	},
 }
 
 const THEMES := {
@@ -143,10 +180,103 @@ const THEMES := {
 			"impact": {"shape": "spark", "colors": [Color(1.0, 0.9, 0.5), Color(1.0, 0.6, 0.4)], "count": 8, "size": 9.0},
 		},
 	},
+	# Near-black menus over a quiet night garden. Plain on purpose: no flares, so
+	# nothing bright moves. Bodies and signals stay light enough to tell apart.
+	"dark": {
+		"name": "Dark",
+		"monsters": {
+			# Lighter than the night behind it, or a Skimmer's thin legs disappear.
+			"ink": Color(0.42, 0.43, 0.5),
+			"palette": [
+				Color(0.32, 0.58, 0.76), Color(0.76, 0.42, 0.33), Color(0.46, 0.64, 0.31), Color(0.7, 0.56, 0.26),
+				Color(0.56, 0.44, 0.73), Color(0.77, 0.47, 0.63), Color(0.35, 0.64, 0.6), Color(0.55, 0.55, 0.6),
+			],
+		},
+		"overworld": {
+			"ink": Color(0.05, 0.05, 0.07),
+			"sky": Color(0.07, 0.08, 0.14),
+			"sun": Color(0.82, 0.83, 0.78),
+			"cloud": Color(0.3, 0.33, 0.42, 0.5),
+			"hill": Color(0.1, 0.16, 0.16),
+			"ground": Color(0.13, 0.2, 0.17),
+			"field": Color(0.17, 0.26, 0.21),
+			"grass": Color(0.22, 0.34, 0.26),
+			"flowers": [Color(0.62, 0.56, 0.32), Color(0.6, 0.42, 0.5), Color(0.6, 0.62, 0.68)],
+			"wood": Color(0.42, 0.32, 0.23),
+			"grove": Color(0.15, 0.25, 0.2),
+			"stone": Color(0.5, 0.5, 0.54),
+			"boulder": Color(0.42, 0.42, 0.47),
+			"hut_wall": Color(0.55, 0.49, 0.38),
+			"hut_roof": Color(0.47, 0.26, 0.22),
+			"awning": Color(0.62, 0.27, 0.25),
+			"tent": Color(0.4, 0.31, 0.58),
+			"canvas": Color(0.66, 0.62, 0.52),
+			"track": Color(0.48, 0.38, 0.27),
+			"bed": Color(0.25, 0.42, 0.27),
+			"bush": Color(0.19, 0.36, 0.22),
+			"berries": Color(0.72, 0.26, 0.33),
+			"nest": Color(0.53, 0.45, 0.26),
+			"bin": Color(0.25, 0.35, 0.29),
+			"heap": {
+				"fill": Color(0.25, 0.19, 0.16),
+				"layers": Color(0.34, 0.26, 0.21),
+				"scraps": [Color(0.62, 0.52, 0.25), Color(0.36, 0.5, 0.26), Color(0.58, 0.33, 0.25)],
+				"eyes": Color(0.85, 0.85, 0.82),
+			},
+			"heap_flare": {"colors": [Color(0.7, 0.75, 0.85, 0.18)]},
+		},
+		"events": {
+			"ink": Color(0.05, 0.05, 0.07),
+			"sky": Color(0.07, 0.08, 0.14),
+			"cloud": Color(0.3, 0.33, 0.42, 0.45),
+			"ground": Color(0.13, 0.2, 0.17),
+			"ground_edge": Color(0.25, 0.38, 0.29),
+			"stands": Color(0.17, 0.15, 0.17),
+			"crowd": [
+				Color(0.24, 0.38, 0.48), Color(0.48, 0.29, 0.25), Color(0.31, 0.42, 0.24), Color(0.45, 0.37, 0.21),
+				Color(0.37, 0.3, 0.47), Color(0.49, 0.32, 0.41), Color(0.25, 0.42, 0.4), Color(0.37, 0.37, 0.41),
+			],
+			"lane": Color(0.35, 0.28, 0.21),
+			"lane_edge": Color(0.48, 0.38, 0.28),
+			"dust": Color(0.5, 0.46, 0.4, 0.7),
+			"ring": Color(0.38, 0.33, 0.25),
+			"boulder": Color(0.46, 0.46, 0.51),
+			"boulder_spots": Color(0.35, 0.35, 0.39),
+			"soil": Color(0.36, 0.27, 0.21),
+			"stage_sky": Color(0.1, 0.09, 0.17),
+			"stage_ground": Color(0.13, 0.2, 0.17),
+			"impact": {"colors": [Color(0.95, 0.9, 0.55)]},
+		},
+		"menus": {
+			"text": Color(0.88, 0.88, 0.9),
+			"dim": Color(0.66, 0.66, 0.7),
+			"good": Color(0.55, 0.82, 0.57),
+			"warn": Color(1.0, 0.56, 0.47),
+			"bar": Color(0.045, 0.045, 0.06),
+			"panel": Color(0.075, 0.075, 0.095),
+			"panel_edge": Color(1, 1, 1, 0.16),
+			"shade": Color(0, 0, 0, 0.7),
+			"button": Color(0.16, 0.17, 0.22),
+			"button_hover": Color(0.21, 0.23, 0.3),
+			"button_pressed": Color(0.12, 0.36, 0.32),
+			"button_disabled": Color(0.1, 0.1, 0.125),
+			"button_text": Color(0.82, 0.82, 0.85),
+			"slot": Color(1, 1, 1, 0.06),
+			"slot_edge": Color(1, 1, 1, 0.25),
+			"meter": Color(1, 1, 1, 0.1),
+			"score": Color(0.19, 0.19, 0.22),
+			"stat": Color(0.42, 0.65, 0.85),
+			"fatigue": Color(0.76, 0.67, 0.34),
+			"prime": Color(0.62, 0.5, 0.76),
+			"action": Color(0.92, 0.76, 0.25),
+			"silver": Color(0.72, 0.74, 0.8),
+			"gold": Color(0.92, 0.74, 0.25),
+		},
+	},
 }
 
 ## scope -> theme id. What a release build shows until something changes it.
-static var picks := {"monsters": "classic", "overworld": "classic", "events": "classic"}
+static var picks := {"monsters": "classic", "overworld": "classic", "events": "classic", "menus": "classic"}
 
 
 ## A themed value, in the scope's current theme.
@@ -193,7 +323,25 @@ static func check(themes: Dictionary) -> PackedStringArray:
 				out.append("%s: unknown scope '%s'" % [id, scope])
 				continue
 			_check_values(out, "%s.%s" % [id, scope], BASE[scope], themes[id][scope])
+		_check_text(out, id, themes[id].get("menus", {}))
 	return out
+
+
+static func _check_text(out: PackedStringArray, id: String, changes: Dictionary) -> void:
+	var menus: Dictionary = (BASE["menus"] as Dictionary).merged(changes, true)
+	for pair in TEXT_PAIRS:
+		for back: String in pair[1]:
+			if menus[pair[0]] is Color and menus[back] is Color:
+				var ratio := contrast(menus[pair[0]], menus[back])
+				if ratio < READABLE:
+					out.append("%s.menus: '%s' is hard to read on '%s' (contrast %.1f, needs %.1f)" % [id, pair[0], back, ratio, READABLE])
+
+
+## WCAG contrast between two solid colours: 1 is none, 21 is black on white.
+static func contrast(a: Color, b: Color) -> float:
+	var la := a.srgb_to_linear().get_luminance()
+	var lb := b.srgb_to_linear().get_luminance()
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
 
 
 static func _check_values(out: PackedStringArray, where: String, base: Dictionary, changes: Dictionary) -> void:

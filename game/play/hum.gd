@@ -166,18 +166,18 @@ func _draw() -> void:
 	draw_rect(meter, Art.INK, false, 2.0)
 	Art.text(self, Vector2(meter.get_center().x + 12.0, meter.position.y - 10.0), "Breath", 12, Color.WHITE, true, Art.INK)
 	# Header: seconds in tune against the two targets.
-	draw_rect(Rect2(0, 0, size.x, 118), Color(0.13, 0.12, 0.16))
-	Art.text(self, Vector2(size.x / 2.0, 34), "Daily Fair: Kazoo Choir", 20, Color.WHITE)
+	draw_rect(Rect2(0, 0, size.x, 118), Themes.color("menus", "bar"))
+	Art.text(self, Vector2(size.x / 2.0, 34), "Daily Fair: Kazoo Choir", 20, Themes.color("menus", "text"))
 	var bar := Rect2(40, 54, size.x - 80.0, 18)
 	var top := float(Data.HUM_GOLD) * 1.25
-	draw_rect(bar, Color(0.25, 0.25, 0.28))
+	draw_rect(bar, Themes.color("menus", "score"))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(sim.in_tune / top, 0.0, 1.0), bar.size.y)), Color(1.0, 0.8, 0.25))
-	for mark in [[Data.HUM_SILVER, "Silver", Color(0.85, 0.87, 0.92)], [Data.HUM_GOLD, "Gold", Color(1.0, 0.82, 0.25)]]:
+	for mark in [[Data.HUM_SILVER, "Silver", Themes.color("menus", "silver")], [Data.HUM_GOLD, "Gold", Themes.color("menus", "gold")]]:
 		var mx: float = bar.position.x + bar.size.x * float(mark[0]) / top
 		draw_line(Vector2(mx, bar.position.y - 4.0), Vector2(mx, bar.end.y + 4.0), mark[2], 3.0)
 		Art.text(self, Vector2(mx, bar.end.y + 22.0), "%s %d s" % [mark[1], mark[0]], 13, mark[2])
 	draw_rect(bar, Art.INK, false, 2.0)
-	Art.text(self, Vector2(40, 100), "In tune: %d s" % sim.score(), 17, Color.WHITE, false)
+	Art.text(self, Vector2(40, 100), "In tune: %d s" % sim.score(), 17, Themes.color("menus", "text"), false)
 	if countdown > 0.0:
 		Art.text(self, Vector2(size.x / 2.0, _top() + 10.0), "Ready..." if countdown > 0.7 else "Go!", 40, Color.WHITE, true, Art.INK)
 	elif over:

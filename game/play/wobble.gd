@@ -150,18 +150,18 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(nx - 9.0, gauge.position.y - 12.0), Vector2(nx + 9.0, gauge.position.y - 12.0), Vector2(nx, gauge.position.y + 6.0)]), Color.WHITE)
 	Art.text(self, Vector2(gauge.get_center().x, gauge.end.y + 22.0), "Drag toward the side the egg is tipping", 13, Color.WHITE, true, Art.INK)
 	# Header: seconds balanced against the two targets, and eggs left.
-	draw_rect(Rect2(0, 0, size.x, 118), Color(0.13, 0.12, 0.16))
-	Art.text(self, Vector2(size.x / 2.0, 34), "Daily Fair: Egg Wobble", 20, Color.WHITE)
+	draw_rect(Rect2(0, 0, size.x, 118), Themes.color("menus", "bar"))
+	Art.text(self, Vector2(size.x / 2.0, 34), "Daily Fair: Egg Wobble", 20, Themes.color("menus", "text"))
 	var bar := Rect2(40, 54, size.x - 80.0, 18)
 	var top := float(Data.WOBBLE_GOLD) * 1.25
-	draw_rect(bar, Color(0.25, 0.25, 0.28))
+	draw_rect(bar, Themes.color("menus", "score"))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(sim.balanced / top, 0.0, 1.0), bar.size.y)), Color(0.96, 0.93, 0.82))
-	for mark in [[Data.WOBBLE_SILVER, "Silver", Color(0.85, 0.87, 0.92)], [Data.WOBBLE_GOLD, "Gold", Color(1.0, 0.82, 0.25)]]:
+	for mark in [[Data.WOBBLE_SILVER, "Silver", Themes.color("menus", "silver")], [Data.WOBBLE_GOLD, "Gold", Themes.color("menus", "gold")]]:
 		var mx: float = bar.position.x + bar.size.x * float(mark[0]) / top
 		draw_line(Vector2(mx, bar.position.y - 4.0), Vector2(mx, bar.end.y + 4.0), mark[2], 3.0)
 		Art.text(self, Vector2(mx, bar.end.y + 22.0), "%s %d s" % [mark[1], mark[0]], 13, mark[2])
 	draw_rect(bar, Art.INK, false, 2.0)
-	Art.text(self, Vector2(40, 100), "Balanced: %d s" % sim.score(), 17, Color.WHITE, false)
+	Art.text(self, Vector2(40, 100), "Balanced: %d s" % sim.score(), 17, Themes.color("menus", "text"), false)
 	for i in sim.eggs_left - int(holding or countdown > 0.0):
 		Art.egg(self, Vector2(size.x - 52.0 - i * 26.0, 110), 0.55)
 	if countdown > 0.0:

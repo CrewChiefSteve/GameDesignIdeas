@@ -21,7 +21,7 @@ This opens the interactive garden (`play/`). Everything happens on one live scre
 - **Drag a monster to the Sanctuary** to retire it. Retirees wear a medal; drop one on a trainee to coach it.
 - **Tap** a monster to poke it, its card to rename it, and the market, grove or sanctuary to open them.
 
-- **Tap the AA button** at the top right to make everything bigger. The slider goes as far as the screen has room for: about 175% on a square handheld, and nothing on a tall narrow phone, where the game already fits edge to edge. Each device keeps its own setting. To try one on a computer: `godot --path game --resolution 720x720 -- --size=1.5`.
+- **Tap the AA button** at the top right for display settings: Light, Dark or Same as device, and a slider that makes everything bigger. The slider goes as far as the screen has room for: about 175% on a square handheld, and nothing on a tall narrow phone, where the game already fits edge to edge. Each device keeps its own setting. To try one on a computer: `godot --path game --resolution 720x720 -- --size=1.5`.
 
 The first, menu-driven build is still there:
 
@@ -71,13 +71,18 @@ Platinum and Legend cups, Apex evolution, Essences and habitat parts, hybrid bod
 
 ## Themes
 
-A theme changes how the game looks, never how it plays. Three scopes each pick their own theme:
+A theme changes how the game looks, never how it plays. Four scopes each pick their own theme:
 
 | Scope | What it repaints |
 | --- | --- |
 | `monsters` | Body colours, outlines, rarity glow, and a flare circling rare monsters. Shapes, eyes and mouths stay, because they show family, stats, temperament and mood |
 | `overworld` | The garden, its stations, the Great Heap, and a flare drifting over it all |
 | `events` | Sprint Race, Brawl and the Daily Fair games, with confetti and hit flares |
+| `menus` | Panels, buttons, the top bar, the monster card, messages, and the headers of matches and fair games |
+
+**Dark mode.** Players choose Light, Dark or Same as device (the default) in the Display panel. Light shows the themes the build ships with. Dark swaps in the Dark theme wherever a scope would show Classic, and leaves any other theme alone. That includes looks A and B below, so set Light when comparing anything with Classic.
+
+There are three themes: **Classic**; **Dark**, which covers all four scopes; and **Dusk**, which leaves the menus as they are in Classic.
 
 **Comparing two looks.** Debug builds show an A/B chip on the right edge of every screen. Tap it to flip between look A and look B mid-game. The dots under it choose each look's theme per scope; "Copy the other look here" makes both sides match, so you can then change one scope and test only that. Choices are remembered between runs. Release builds hide the chip and show `Themes.picks`. This compares looks on one device: it doesn't split players into groups or record results.
 
@@ -91,12 +96,12 @@ godot --path game -- --theme=dusk
 godot --path game -- --theme=monsters:dusk,events:dusk
 ```
 
-**Adding a theme.** Add an entry to `THEMES` in `play/themes.gd` with only the values it changes; `BASE` lists them all with their Classic look. The heap and the flares take a few fixed options:
+**Adding a theme.** Add an entry to `THEMES` in `play/themes.gd` with only the values it changes; `BASE` lists them all with their Classic look, and a scope the theme leaves out stays Classic. The heap and the flares take a few fixed options:
 
 - **Heap:** `shape` (`mound` or `cone`), `fill`, `layers`, `scraps` and `eyes` colours, a pulsing `glow`, and `twinkle`.
 - **Flares** (`heap_flare`, `ambient`, `aura`, `confetti`, `impact`): `shape` (`none`, `puff`, `spark`, `flake`, `leaf`, `heart`, `paper`, `line`), `colors`, `count` (up to 80) and `size` (up to 14). `ambient` also has `drift` and `sway`.
 
-A misspelt setting or an out-of-range value is reported as an error at startup and fails the smoke test. Menus, the top bar and the monster card aren't themed yet, and nor is the older `ui/` build.
+A misspelt setting or an out-of-range value is reported as an error at startup and fails the smoke test. So is menu text with too little contrast against its background (below 4.5 to 1). The older `ui/` build isn't themed.
 
 ## Balance report
 

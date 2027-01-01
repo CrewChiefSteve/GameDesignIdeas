@@ -23,9 +23,11 @@ var HEAP_S := 1.0
 var compact := false
 var STARTER_X := [160.0, 270.0, 380.0]
 var prop_pos := {}
-const WARN := Color(1.0, 0.6, 0.5)
-const GOOD := Color(0.65, 0.9, 0.65)
-const DIM := Color(0.8, 0.8, 0.83)
+# Kinds of text, by their name in the "menus" theme scope.
+const TEXT := "text"
+const WARN := "warn"
+const GOOD := "good"
+const DIM := "dim"
 const SQUEAKS := ["meep!", "bwip!", "nyeh!", "pwee!", "blorp!", "eep!"]
 const BOND_WORDS := ["wary", "warming up", "friendly", "close", "devoted"]
 # id: [position, tap radius, label, hint]
@@ -75,7 +77,7 @@ var night_done := false
 var crack := 0
 var wobble := 0.0
 var starter_order: Array = []
-var modal: Control
+var modal: ColorRect
 var end_btn: Button
 var size_btn: Button
 var fit_modal := Callable()
@@ -87,20 +89,8 @@ const DIG_CELL := Vector2(140, 104)
 
 
 func _ready() -> void:
-	theme = Theme.new()
-	theme.default_font_size = 17
-	for pair in [["normal", Color(0.27, 0.3, 0.42)], ["hover", Color(0.33, 0.37, 0.52)], ["pressed", Color(0.2, 0.5, 0.45)], ["disabled", Color(0.2, 0.2, 0.25)]]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = pair[1]
-		sb.set_corner_radius_all(10)
-		sb.set_content_margin_all(8)
-		theme.set_stylebox(pair[0], "Button", sb)
-	var panel_box := StyleBoxFlat.new()
-	panel_box.bg_color = Color(0.14, 0.13, 0.18)
-	panel_box.set_corner_radius_all(14)
-	panel_box.set_border_width_all(2)
-	panel_box.border_color = Color(1, 1, 1, 0.25)
-	theme.set_stylebox("panel", "PanelContainer", panel_box)
+	_style_menus()
+	ThemeSwitcher.changed.connect(_style_menus)
 	for id in PROPS:
 		prop_pos[id] = PROPS[id][0]
 	actors = Node2D.new()
@@ -117,12 +107,12 @@ func _ready() -> void:
 	end_btn.pressed.connect(_end_day)
 	add_child(end_btn)
 	size_btn = Button.new()
-	size_btn.tooltip_text = "Size"
+	size_btn.tooltip_text = "Display"
 	size_btn.flat = true
 	size_btn.size = Vector2(42, 42)
 	size_btn.focus_mode = Control.FOCUS_NONE
 	size_btn.draw.connect(_draw_size_btn)
-	size_btn.pressed.connect(_size_panel)
+	size_btn.pressed.connect(_display_panel)
 	add_child(size_btn)
 	add_child(Painter.new(_paint_fx))
 	get_viewport().size_changed.connect(_layout)
@@ -149,7 +139,7 @@ func _process(d: float) -> void:
 	for p in processions:
 		p["p"] += d / 7.0
 		if p["p"] >= 1.0:
-			_float(HEAP + Vector2(0, -150.0 * HEAP_S), "The Heap remembers %s" % p["name"], Color.WHITE)
+			_float(HEAP + Vector2(0, -150.0 * HEAP_S), "The Heap remembers %s" % p["name"])
 	processions = processions.filter(func(p): return p["p"] < 1.0)
 	if night > 0.0:
 		night -= d
@@ -168,6 +158,44 @@ func _process(d: float) -> void:
 
 
 # --- helpers ---------------------------------------------------------------
+
+func _ui(key: String) -> Color:
+	return Themes.color("menus", key)
+
+
+## Builds the look of panels, labels and buttons. Runs again when the theme
+## changes, which also repaints whatever panel is open.
+func _style_menus() -> void:
+	var look := Theme.new()
+	look.default_font_size = 17
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = _ui("button" if state == "normal" else "button_" + state)
+		sb.set_corner_radius_all(10)
+		sb.set_content_margin_all(8)
+		look.set_stylebox(state, "Button", sb)
+	var words := _ui("button_text")
+	look.set_color("font_color", "Button", words)
+	look.set_color("font_hover_color", "Button", words.lerp(_ui(TEXT), 0.6))
+	look.set_color("font_focus_color", "Button", words.lerp(_ui(TEXT), 0.6))
+	look.set_color("font_pressed_color", "Button", _ui(TEXT))
+	look.set_color("font_hover_pressed_color", "Button", _ui(TEXT))
+	look.set_color("font_disabled_color", "Button", Color(words, 0.5))
+	look.set_color("font_color", "LineEdit", words)
+	look.set_color("font_color", "Label", _ui(TEXT))
+	for kind in [WARN, GOOD, DIM]:
+		look.set_type_variation(kind, "Label")
+		look.set_color("font_color", kind, _ui(kind))
+	var panel_box := StyleBoxFlat.new()
+	panel_box.bg_color = _ui("panel")
+	panel_box.set_corner_radius_all(14)
+	panel_box.set_border_width_all(2)
+	panel_box.border_color = _ui("panel_edge")
+	look.set_stylebox("panel", "PanelContainer", panel_box)
+	theme = look
+	if modal != null:
+		modal.color = _ui("shade")
+
 
 ## Fits the garden to the screen and re-places everything. Called at start and
 ## whenever the screen changes (rotation, folding).
@@ -228,8 +256,10 @@ func _toast(text: String, secs := 4.5) -> void:
 	toast_t = secs
 
 
-func _float(pos: Vector2, text: String, color := Color.WHITE) -> void:
-	floaters.append({"pos": pos, "text": text, "color": color, "t": 2.6})
+## Outlined text over the garden. It keeps the Classic colours in every theme,
+## since the outline is always dark.
+func _float(pos: Vector2, text: String, kind := TEXT) -> void:
+	floaters.append({"pos": pos, "text": text, "color": Themes.BASE["menus"][kind], "t": 2.6})
 
 
 func _sync() -> void:
@@ -769,61 +799,61 @@ func _paint_prop(ci: Prop, id: String) -> void:
 
 
 func _bar(ci: CanvasItem, rect: Rect2, frac: float, col: Color) -> void:
-	ci.draw_rect(rect, Color(0, 0, 0, 0.35))
+	ci.draw_rect(rect, _ui("meter"))
 	ci.draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(frac, 0.0, 1.0), rect.size.y)), col)
 
 
 func _paint_hud(ci: Painter) -> void:
 	var s: Dictionary = Game.state
-	ci.draw_rect(Rect2(0, 0, W, 54), Color(0.13, 0.12, 0.16, 0.92))
-	Art.text(ci, Vector2(12, 24), "Day %d" % s["day"], 18, Color.WHITE, false)
-	Art.text(ci, Vector2(12, 44), "Renown: %s" % Renown.title(s["renown"]), 13, DIM, false)
+	ci.draw_rect(Rect2(0, 0, W, 54), Color(_ui("bar"), 0.92))
+	Art.text(ci, Vector2(12, 24), "Day %d" % s["day"], 18, _ui(TEXT), false)
+	Art.text(ci, Vector2(12, 44), "Renown: %s" % Renown.title(s["renown"]), 13, _ui(DIM), false)
 	var x := 150.0
 	for item in [["Coins", s["coins"], Color(1.0, 0.82, 0.25)], ["Food", s["food"], Color(0.9, 0.35, 0.3)], ["Embers", s["embers"], Color(1.0, 0.55, 0.2)], ["Jelly", s["jelly"], Color(0.6, 0.85, 1.0)]]:
 		ci.draw_circle(Vector2(x, 20), 8.0, item[2])
 		ci.draw_arc(Vector2(x, 20), 8.0, 0.0, TAU, 16, Art.INK, 2.0, true)
-		Art.text(ci, Vector2(x + 14.0, 26), str(item[1]), 17, Color.WHITE, false)
-		Art.text(ci, Vector2(x - 8.0, 46), item[0], 11, DIM, false)
+		Art.text(ci, Vector2(x + 14.0, 26), str(item[1]), 17, _ui(TEXT), false)
+		Art.text(ci, Vector2(x - 8.0, 46), item[0], 11, _ui(DIM), false)
 		x += 98.0 * (W - 150.0) / 390.0
-	ci.draw_rect(Rect2(0, CARD_Y, W, 165), Color(0.13, 0.12, 0.16, 0.95))
+	ci.draw_rect(Rect2(0, CARD_Y, W, 165), Color(_ui("bar"), 0.95))
 	# Tray: drag these onto a monster.
 	for rect: Rect2 in [FOOD_RECT, BALL_RECT]:
-		ci.draw_rect(rect, Color(1, 1, 1, 0.1))
-		ci.draw_rect(rect, Color(1, 1, 1, 0.4), false, 2.0)
+		ci.draw_rect(rect, _ui("slot"))
+		ci.draw_rect(rect, _ui("slot_edge"), false, 2.0)
 	_draw_item(ci, "food", FOOD_RECT.get_center() + Vector2(0, -4))
 	_draw_item(ci, "ball", BALL_RECT.get_center() + Vector2(0, -4))
-	Art.text(ci, FOOD_RECT.get_center() + Vector2(0, 27), "Food %d" % s["food"], 11, DIM)
-	Art.text(ci, BALL_RECT.get_center() + Vector2(0, 27), "Play", 11, DIM)
+	Art.text(ci, FOOD_RECT.get_center() + Vector2(0, 27), "Food %d" % s["food"], 11, _ui(DIM))
+	Art.text(ci, BALL_RECT.get_center() + Vector2(0, 27), "Play", 11, _ui(DIM))
 	# The rest of the card is authored for a card top of 795.
 	ci.draw_set_transform(Vector2(0, CARD_Y - 795.0))
 	if not creatures.has(selected_id):
-		ci.draw_multiline_string(ThemeDB.fallback_font, Vector2(14, 830), "Drag a monster onto a station to train it.\nDrag food or the ball onto a monster.\nDrag it to the cup gate when it is ready.\nTap anything to see what it does.", HORIZONTAL_ALIGNMENT_LEFT, 370, 15, -1, DIM)
+		ci.draw_multiline_string(ThemeDB.fallback_font, Vector2(14, 830), "Drag a monster onto a station to train it.\nDrag food or the ball onto a monster.\nDrag it to the cup gate when it is ready.\nTap anything to see what it does.", HORIZONTAL_ALIGNMENT_LEFT, 370, 15, -1, _ui(DIM))
 		return
 	var mon: Dictionary = creatures[selected_id].mon
-	Art.text(ci, Vector2(14, 820), mon["name"], 20, Color.WHITE, false)
+	Art.text(ci, Vector2(14, 820), mon["name"], 20, _ui(TEXT), false)
 	var retired: bool = mon["status"] == "retired"
-	Art.text(ci, Vector2(14, 838), "%s %s · %s · tap for details" % [_temper(mon), _family(mon), "Retired" if retired else mon["stage"].capitalize()], 12, DIM, false)
+	Art.text(ci, Vector2(14, 838), "%s %s · %s · tap for details" % [_temper(mon), _family(mon), "Retired" if retired else mon["stage"].capitalize()], 12, _ui(DIM), false)
 	var y := 852.0
 	for stat in Data.STATS:
-		Art.text(ci, Vector2(14, y + 10.0), Data.STAT_SHORT[stat], 12, Color.WHITE, false)
-		Art.text(ci, Vector2(48, y + 10.0), Data.GRADES[mon["grades"][stat]], 12, GOOD, false)
-		_bar(ci, Rect2(64, y, 112, 11), float(mon["levels"][stat]) / 99.0, Color(0.55, 0.8, 1.0))
-		Art.text(ci, Vector2(182, y + 10.0), "%d" % int(mon["levels"][stat]), 12, Color.WHITE, false)
+		Art.text(ci, Vector2(14, y + 10.0), Data.STAT_SHORT[stat], 12, _ui(TEXT), false)
+		Art.text(ci, Vector2(48, y + 10.0), Data.GRADES[mon["grades"][stat]], 12, _ui(GOOD), false)
+		_bar(ci, Rect2(64, y, 112, 11), float(mon["levels"][stat]) / 99.0, _ui("stat"))
+		Art.text(ci, Vector2(182, y + 10.0), "%d" % int(mon["levels"][stat]), 12, _ui(TEXT), false)
 		y += 19.0
 	if retired:
-		Art.text(ci, Vector2(215, 866), "%d wins. Coaches %s." % [mon["wins"], Monsters.best_stat(mon).capitalize()], 13, Color.WHITE, false)
-		Art.text(ci, Vector2(215, 886), "Drop on a trainee to coach.", 12, DIM, false)
+		Art.text(ci, Vector2(215, 866), "%d wins. Coaches %s." % [mon["wins"], Monsters.best_stat(mon).capitalize()], 13, _ui(TEXT), false)
+		Art.text(ci, Vector2(215, 886), "Drop on a trainee to coach.", 12, _ui(DIM), false)
 		return
-	Art.text(ci, Vector2(215, 862), "Actions", 12, DIM, false)
+	Art.text(ci, Vector2(215, 862), "Actions", 12, _ui(DIM), false)
 	for i in Data.AP_PER_DAY:
-		ci.draw_circle(Vector2(278.0 + i * 18.0, 858), 6.5, Color(1.0, 0.85, 0.25) if i < mon["ap"] else Color(1, 1, 1, 0.15))
-	Art.text(ci, Vector2(215, 881), "Fatigue", 12, DIM, false)
-	_bar(ci, Rect2(270, 871, 112, 11), mon["fatigue"] / 100.0, WARN if mon["fatigue"] > Data.INJURY_FATIGUE else Color(0.9, 0.8, 0.4))
-	Art.text(ci, Vector2(215, 900), "Prime", 12, DIM, false)
-	_bar(ci, Rect2(270, 890, 112, 11), float(mon["age"]) / float(mon["prime"]), Color(0.75, 0.6, 0.9))
-	Art.text(ci, Vector2(215, 919), "%s · Bond: %s" % [Data.MOODS[mon["mood"]], BOND_WORDS[mini(4, int(mon["bond"] / 20.0))]], 12, Color.WHITE, false)
+		ci.draw_circle(Vector2(278.0 + i * 18.0, 858), 6.5, _ui("action") if i < mon["ap"] else _ui("action_used"))
+	Art.text(ci, Vector2(215, 881), "Fatigue", 12, _ui(DIM), false)
+	_bar(ci, Rect2(270, 871, 112, 11), mon["fatigue"] / 100.0, _ui(WARN if mon["fatigue"] > Data.INJURY_FATIGUE else "fatigue"))
+	Art.text(ci, Vector2(215, 900), "Prime", 12, _ui(DIM), false)
+	_bar(ci, Rect2(270, 890, 112, 11), float(mon["age"]) / float(mon["prime"]), _ui("prime"))
+	Art.text(ci, Vector2(215, 919), "%s · Bond: %s" % [Data.MOODS[mon["mood"]], BOND_WORDS[mini(4, int(mon["bond"] / 20.0))]], 12, _ui(TEXT), false)
 	var next := "Injured: %d days" % mon["injured_days"] if mon["injured_days"] > 0 else "Next: " + _tier_text(mon["tier"])
-	Art.text(ci, Vector2(215, 938), next, 12, WARN if mon["injured_days"] > 0 or Data.TIERS[mon["tier"]]["lethal"] else GOOD, false)
+	Art.text(ci, Vector2(215, 938), next, 12, _ui(WARN if mon["injured_days"] > 0 or Data.TIERS[mon["tier"]]["lethal"] else GOOD), false)
 
 
 func _draw_item(ci: CanvasItem, item: String, at: Vector2) -> void:
@@ -861,8 +891,8 @@ func _paint_fx(ci: Painter) -> void:
 		var wide := W - (150.0 if ScreenSize.short(H) else 20.0)
 		var lines: int = ThemeDB.fallback_font.get_multiline_string_size(toast, HORIZONTAL_ALIGNMENT_CENTER, wide - 20.0, 15).y / 20.0
 		var box := Rect2(10, 62, wide, 22.0 * maxi(1, lines) + 14.0)
-		ci.draw_rect(box, Color(0.13, 0.12, 0.16, 0.9 * minf(1.0, toast_t * 2.0)))
-		ci.draw_multiline_string(ThemeDB.fallback_font, Vector2(20, 84), toast, HORIZONTAL_ALIGNMENT_CENTER, wide - 20.0, 15, -1, Color(1, 1, 1, minf(1.0, toast_t * 2.0)))
+		ci.draw_rect(box, Color(_ui("bar"), 0.9 * minf(1.0, toast_t * 2.0)))
+		ci.draw_multiline_string(ThemeDB.fallback_font, Vector2(20, 84), toast, HORIZONTAL_ALIGNMENT_CENTER, wide - 20.0, 15, -1, Color(_ui(TEXT), minf(1.0, toast_t * 2.0)))
 	if night > 0.0:
 		var a := sin((2.0 - night) / 2.0 * PI)
 		ci.draw_rect(Rect2(0, 0, W, H), Color(0.06, 0.06, 0.16, a * 0.95))
@@ -880,10 +910,10 @@ func _close_modal() -> void:
 		fit_modal = Callable()
 
 
-func _modal(title: String, color = null) -> VBoxContainer:
+func _modal(title: String, kind = null) -> VBoxContainer:
 	_close_modal()
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.6)
+	dim.color = _ui("shade")
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	modal = dim
@@ -908,18 +938,18 @@ func _modal(title: String, color = null) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	margin.add_child(box)
-	_label(title, 23, color, box)
+	_label(title, 23, kind, box)
 	return box
 
 
-func _label(text: String, font_size: int, color, parent: Node) -> Label:
+func _label(text: String, font_size: int, kind, parent: Node) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = 440
 	l.add_theme_font_size_override("font_size", font_size)
-	if color != null:
-		l.add_theme_color_override("font_color", color)
+	if kind != null:
+		l.theme_type_variation = kind
 	parent.add_child(l)
 	return l
 
@@ -947,11 +977,22 @@ func _draw_size_btn() -> void:
 	Art.text(size_btn, Vector2(26, 28), "A", 22, Color.WHITE)
 
 
-func _size_panel() -> void:
-	var box := _modal("Size")
+func _display_panel() -> void:
+	var box := _modal("Display")
+	var modes := HBoxContainer.new()
+	box.add_child(modes)
+	var group := ButtonGroup.new()
+	for id: String in ThemeSwitcher.MODES:
+		if id == "device" and not DisplayServer.is_dark_mode_supported():
+			continue
+		var b := _button(ThemeSwitcher.MODES[id], ThemeSwitcher.set_mode.bind(id), modes)
+		b.toggle_mode = true
+		b.button_group = group
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.button_pressed = ThemeSwitcher.mode == id
 	var most := ScreenSize.limit()
 	if most <= 1.0:
-		_label("This screen has no spare room, so the game is already as big as it goes.", 16, null, box)
+		_label("The game is already as big as this screen has room for.", 14, DIM, box)
 		_button("Done", _close_modal, box)
 		return
 	var shown := _label("", 30, null, box)
@@ -1045,14 +1086,14 @@ func _cup_panel(mon: Dictionary) -> void:
 	var tier = Data.TIERS[mon["tier"]]
 	var box := _modal("%s Cup: %d heats" % [tier["name"], Data.HEATS])
 	var safe := "Lethal. If %s loses any heat, it goes to the Heap for good." % mon["name"]
-	var color := WARN
+	var kind := WARN
 	if not tier["lethal"]:
 		safe = "Bronze is safe. A loss ends the cup and injures %s for %d days." % [mon["name"], Data.INJURY_DAYS]
-		color = GOOD
+		kind = GOOD
 	elif Career.is_protected(Game.state, mon):
 		safe = "Lethal, but the Heap won't take your first monster until you own %d monsters." % Data.PROTECT_UNTIL_OWNED
-		color = GOOD
-	_label(safe, 15, color, box)
+		kind = GOOD
+	_label(safe, 15, kind, box)
 	for event in Data.EVENTS:
 		var est := Cups.estimate(mon, event)
 		var opps := Cups.offer(mon, event)
@@ -1641,6 +1682,7 @@ func _smoke() -> void:
 ## The slider resizes the game when let go, and nothing leaves the screen.
 func _smoke_size() -> void:
 	size_btn.pressed.emit()
+	await _shot("07_display")
 	var sliders := modal.find_children("", "HSlider", true, false)
 	assert(sliders.is_empty() == (ScreenSize.limit() <= 1.0))
 	if not sliders.is_empty():
@@ -1665,10 +1707,11 @@ func _smoke_size() -> void:
 ## Every theme is well formed, a scope changes alone, and A/B flips both ways.
 func _smoke_themes() -> void:
 	assert(Themes.problems().is_empty(), "\n".join(Themes.problems()))
-	var bad := {"bad": {"overworld": {"skyy": Color.RED, "sun": 3, "heap": {"shape": "cube"}, "ambient": {"count": 5000}}, "events": {"crowd": []}, "monsters": {"palette": [Color.RED]}, "menus": {}}}
+	var bad := {"bad": {"overworld": {"skyy": Color.RED, "sun": 3, "heap": {"shape": "cube"}, "ambient": {"count": 5000}}, "events": {"crowd": []}, "monsters": {"palette": [Color.RED]}, "sounds": {}}}
 	assert(Themes.check(bad).size() == 7)
+	assert(Themes.check({"faint": {"menus": {"dim": Color(0.3, 0.3, 0.3)}}}).size() == 2)
 	var was: Dictionary = ThemeSwitcher.sides.duplicate(true)
-	ThemeSwitcher.sides = {"a": {"monsters": "classic", "overworld": "classic", "events": "classic"}, "b": {"monsters": "dusk", "overworld": "dusk", "events": "dusk"}}
+	ThemeSwitcher.sides = {"a": {"monsters": "classic", "overworld": "classic", "events": "classic", "menus": "classic"}, "b": {"monsters": "dusk", "overworld": "dusk", "events": "dusk", "menus": "classic"}}
 	ThemeSwitcher.use("a")
 	var sky := Themes.color("overworld", "sky")
 	ThemeSwitcher.pick("monsters", "dusk")
@@ -1682,5 +1725,24 @@ func _smoke_themes() -> void:
 	ThemeSwitcher.picker.visible = false
 	ThemeSwitcher.flip()
 	assert(Themes.color("overworld", "sky") == sky)
+	# Dark stands in for Classic, and for nothing else.
+	ThemeSwitcher.set_mode("dark")
+	assert(Themes.picks["menus"] == "dark" and Themes.picks["overworld"] == "dark")
+	assert(Themes.picks["monsters"] == "dusk")
+	ThemeSwitcher.set_mode("device")
+	assert(ThemeSwitcher.is_dark() == ThemeSwitcher.device_dark())
+	ThemeSwitcher.set_mode("light")
+	assert(Themes.color("overworld", "sky") == sky)
+	# An open panel takes on a new theme at once.
+	_grove_panel()
+	var button: Button = modal.find_children("", "Button", true, false)[0]
+	var before: Color = button.get_theme_stylebox("normal").bg_color
+	ThemeSwitcher.pick("menus", "dark")
+	assert(button.get_theme_stylebox("normal").bg_color != before and modal.color == _ui("shade"))
+	await _shot("43_menus_dark_only")
+	_close_modal()
+	for scope in Themes.SCOPES:
+		ThemeSwitcher.pick(scope, "dark")
+	await _shot("44_theme_dark")
 	ThemeSwitcher.sides = was
 	ThemeSwitcher.use("a")

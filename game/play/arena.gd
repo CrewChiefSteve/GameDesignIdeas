@@ -282,9 +282,9 @@ func _draw() -> void:
 		col.a = clampf(f["t"] / 0.4, 0.0, 1.0)
 		Art.text(self, f["pos"], f["text"], f["size"], col, true, Color(0.1, 0.1, 0.12, col.a))
 	draw_set_transform(Vector2.ZERO)
-	draw_rect(Rect2(0, 0, W, 64), Color(0.13, 0.12, 0.16))
-	Art.text(self, Vector2(CX, 40), title, 20, Color.WHITE)
-	draw_rect(Rect2(0, PANEL_Y, W, 220), Color(0.13, 0.12, 0.16))
+	draw_rect(Rect2(0, 0, W, 64), Themes.color("menus", "bar"))
+	Art.text(self, Vector2(CX, 40), title, 20, Themes.color("menus", "text"))
+	draw_rect(Rect2(0, PANEL_Y, W, 220), Themes.color("menus", "bar"))
 	if over:
 		var won: bool = sim.winner == 0
 		Art.text(self, Vector2(CX, WIN_Y), "%s WINS!" % sim.c[sim.winner]["name"].to_upper(), 40, Color(1.0, 0.9, 0.3) if won else Color(1.0, 0.55, 0.5), true, Art.INK)

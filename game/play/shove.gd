@@ -168,21 +168,21 @@ func _draw() -> void:
 		col.a = clampf(f["t"] / 0.4, 0.0, 1.0)
 		Art.text(self, f["pos"], f["text"], f["size"], col, true, Color(0.1, 0.1, 0.12, col.a))
 	# Header: best height against the two targets, and the clock.
-	draw_rect(Rect2(0, 0, size.x, 118), Color(0.13, 0.12, 0.16))
-	Art.text(self, Vector2(size.x / 2.0, 34), "Daily Fair: Boulder Shove", 20, Color.WHITE)
+	draw_rect(Rect2(0, 0, size.x, 118), Themes.color("menus", "bar"))
+	Art.text(self, Vector2(size.x / 2.0, 34), "Daily Fair: Boulder Shove", 20, Themes.color("menus", "text"))
 	var bar := Rect2(40, 54, size.x - 80.0, 18)
 	var top := float(Data.SHOVE_GOLD) * 1.25
-	draw_rect(bar, Color(0.25, 0.25, 0.28))
+	draw_rect(bar, Themes.color("menus", "score"))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(sim.peak / top, 0.0, 1.0), bar.size.y)), Color(0.45, 0.45, 0.5))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(sim.height / top, 0.0, 1.0), bar.size.y)), Color(0.75, 0.75, 0.8))
-	for mark in [[Data.SHOVE_SILVER, "Silver", Color(0.85, 0.87, 0.92)], [Data.SHOVE_GOLD, "Gold", Color(1.0, 0.82, 0.25)]]:
+	for mark in [[Data.SHOVE_SILVER, "Silver", Themes.color("menus", "silver")], [Data.SHOVE_GOLD, "Gold", Themes.color("menus", "gold")]]:
 		var mx: float = bar.position.x + bar.size.x * float(mark[0]) / top
 		draw_line(Vector2(mx, bar.position.y - 4.0), Vector2(mx, bar.end.y + 4.0), mark[2], 3.0)
 		Art.text(self, Vector2(mx, bar.end.y + 22.0), "%s %d m" % [mark[1], mark[0]], 13, mark[2])
 	draw_rect(bar, Art.INK, false, 2.0)
-	Art.text(self, Vector2(40, 100), "Best: %d m" % sim.score(), 17, Color.WHITE, false)
+	Art.text(self, Vector2(40, 100), "Best: %d m" % sim.score(), 17, Themes.color("menus", "text"), false)
 	var clock := "%d s" % int(ceil(sim.time_left()))
-	Art.text(self, Vector2(size.x - 40.0 - ThemeDB.fallback_font.get_string_size(clock, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x, 100), clock, 17, Color.WHITE, false)
+	Art.text(self, Vector2(size.x - 40.0 - ThemeDB.fallback_font.get_string_size(clock, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x, 100), clock, 17, Themes.color("menus", "text"), false)
 	if over:
 		var tier := sim.result()
 		Art.text(self, Vector2(size.x / 2.0, 160.0 if ScreenSize.short(size.y) else 200.0), "%s RESULT!" % Data.FAIR_RESULTS[tier].to_upper(), 38, Color(1.0, 0.9, 0.3) if tier > 0 else Color.WHITE, true, Art.INK)
