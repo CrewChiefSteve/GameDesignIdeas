@@ -21,6 +21,8 @@ This opens the interactive garden (`play/`). Everything happens on one live scre
 - **Drag a monster to the Sanctuary** to retire it. Retirees wear a medal; drop one on a trainee to coach it.
 - **Tap** a monster to poke it, its card to rename it, and the market, grove or sanctuary to open them.
 
+- **Tap the AA button** at the top right to make everything bigger. The slider goes as far as the screen has room for: about 175% on a square handheld, and nothing on a tall narrow phone, where the game already fits edge to edge. Each device keeps its own setting. To try one on a computer: `godot --path game --resolution 720x720 -- --size=1.5`.
+
 The first, menu-driven build is still there:
 
 ```bash
@@ -56,6 +58,7 @@ Platinum and Legend cups, Apex evolution, Essences and habitat parts, hybrid bod
 | `sim/` | All game rules as pure logic: no nodes, no rendering. Runs headless |
 | `sim/data.gd` | Every tuning number. Values the GDD doesn't give are marked `TUNE` |
 | `sim/race_sim.gd`, `sim/brawl_sim.gd` | Seeded match sims: `step()` for playback, `run()` for a result |
+| `play/screen_size.gd` | Autoload `ScreenSize`: the size setting and how far each screen can go |
 | `state.gd` | Autoload `Game`: save file and gameplay RNG |
 | `play/` | The interactive garden: live scene, drag and drop, animated matches, all drawn from primitives |
 | `ui/` | The first, menu-driven front end over the same rules |

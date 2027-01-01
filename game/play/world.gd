@@ -5,9 +5,10 @@ extends Control
 
 const BASE_W := 540.0
 const BASE_H := 960.0
-# Layout: the garden fills the screen, never smaller than BASE_W x BASE_H.
-# Positions are authored for the base size and spread by K (across) and KY
-# (down) in _layout(); art keeps its size.
+# Layout: the garden fills the screen. Positions are authored for the base size
+# and spread by K (across) and KY (down) in _layout(); art keeps its size. When
+# the size setting leaves too little height for that, the stations move into the
+# three rows of COMPACT and the heap shrinks by HEAP_S to fit its sky.
 var W := BASE_W
 var H := BASE_H
 var K := 1.0
@@ -18,6 +19,8 @@ var FIELD := Rect2(125, 410, 290, 280)
 var FOOD_RECT := Rect2(398, 803, 62, 62)
 var BALL_RECT := Rect2(466, 803, 62, 62)
 var HEAP := Vector2(270, 300)
+var HEAP_S := 1.0
+var compact := false
 var STARTER_X := [160.0, 270.0, 380.0]
 var prop_pos := {}
 const WARN := Color(1.0, 0.6, 0.5)
@@ -41,6 +44,13 @@ const PROPS := {
 	"bush": [Vector2(160, 768), 44.0, "Forage bush", "Forage here for food, coins and sometimes an egg."],
 	"nest": [Vector2(270, 772), 44.0, "Nest", ""],
 	"pot": [Vector2(385, 768), 44.0, "Fusion bin", "Drop two monsters in to fuse them into one egg."],
+}
+# id: [share of the width, row: 0 back, 1 middle, 2 front]
+const COMPACT := {
+	"grove": [0.1, 0], "hut": [0.28, 0], "cart": [0.5, 0], "tent": [0.72, 0], "gate": [0.9, 0],
+	"puzzle_box": [0.08, 1], "hop_course": [0.92, 1],
+	"long_haul": [0.07, 2], "heavy_bag": [0.21, 2], "bush": [0.355, 2], "nest": [0.5, 2],
+	"pot": [0.645, 2], "bed": [0.79, 2], "sprint_track": [0.93, 2],
 }
 
 var actors: Node2D
@@ -67,6 +77,8 @@ var wobble := 0.0
 var starter_order: Array = []
 var modal: Control
 var end_btn: Button
+var size_btn: Button
+var fit_modal := Callable()
 var stance_choice := ""
 var jelly_choice := false
 var fuse_cat := 0
@@ -104,6 +116,14 @@ func _ready() -> void:
 	end_btn.size = Vector2(130, 66)
 	end_btn.pressed.connect(_end_day)
 	add_child(end_btn)
+	size_btn = Button.new()
+	size_btn.tooltip_text = "Size"
+	size_btn.flat = true
+	size_btn.size = Vector2(42, 42)
+	size_btn.focus_mode = Control.FOCUS_NONE
+	size_btn.draw.connect(_draw_size_btn)
+	size_btn.pressed.connect(_size_panel)
+	add_child(size_btn)
 	add_child(Painter.new(_paint_fx))
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -129,7 +149,7 @@ func _process(d: float) -> void:
 	for p in processions:
 		p["p"] += d / 7.0
 		if p["p"] >= 1.0:
-			_float(HEAP + Vector2(0, -150), "The Heap remembers %s" % p["name"], Color.WHITE)
+			_float(HEAP + Vector2(0, -150.0 * HEAP_S), "The Heap remembers %s" % p["name"], Color.WHITE)
 	processions = processions.filter(func(p): return p["p"] < 1.0)
 	if night > 0.0:
 		night -= d
@@ -142,6 +162,7 @@ func _process(d: float) -> void:
 				news.append(note)
 			_toast("Day %d. %s" % [Game.state["day"], " ".join(news)], 5.0)
 			Game.save()
+	size_btn.disabled = night > 0.0
 	end_btn.disabled = night > 0.0 or not Game.state["starter_done"]
 	queue_redraw()
 
@@ -154,32 +175,52 @@ func _layout() -> void:
 	var view := get_viewport_rect().size
 	var old_k := K
 	var old_ky := KY
+	var old_field := FIELD
+	var was_compact := compact
 	W = maxf(BASE_W, view.x)
-	H = maxf(BASE_H, view.y)
+	H = maxf(ScreenSize.LEAST.y, view.y)
 	K = W / BASE_W
 	CARD_Y = H - 165.0
 	KY = CARD_Y / 795.0
 	HORIZON = 330.0 * KY
+	compact = KY < 0.85
+	if compact:
+		HORIZON = 54.0 + (CARD_Y - 54.0) * 0.33
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	position = Vector2.ZERO
 	size = Vector2(W, H)
 	FIELD = Rect2(125.0 * K, 410.0 * KY, 290.0 * K, 280.0 * KY)
 	HEAP = Vector2(W / 2.0, HORIZON - 30.0)
+	HEAP_S = clampf((HORIZON - 62.0) / 200.0, 0.3, 1.0) if compact else 1.0
 	FOOD_RECT = Rect2(W - 142.0, CARD_Y + 8.0, 62, 62)
 	BALL_RECT = Rect2(W - 74.0, CARD_Y + 8.0, 62, 62)
 	STARTER_X = [W / 2.0 - 110.0, W / 2.0, W / 2.0 + 110.0]
 	end_btn.position = Vector2(W - 142.0, CARD_Y + 83.0)
 	for id in PROPS:
 		prop_pos[id] = PROPS[id][0] * Vector2(K, KY)
+	if compact:
+		var front := CARD_Y - 24.0
+		var back := HORIZON + 40.0
+		for id in COMPACT:
+			prop_pos[id] = Vector2(W * COMPACT[id][0], lerpf(back, front, COMPACT[id][1] / 2.0))
+		FIELD = Rect2(W * 0.22, back + 50.0, W * 0.56, maxf(20.0, front - back - 110.0))
+	size_btn.position = Vector2(W - 46.0, 58.0 if compact or ScreenSize.short(H) else 114.0)
 	var grow := Vector2(K / old_k, KY / old_ky)
 	for node in actors.get_children():
 		if node is Prop:
 			node.position = Vector2(W / 2.0, 600.0 * KY) if node.id == "starter" else prop_pos[node.id]
 		elif node is Creature:
 			node.bounds = FIELD
-			node.position *= grow
-			node.target *= grow
-			node.anchor *= grow
+			if compact or was_compact:
+				# The two arrangements don't line up, so keep its place in the field.
+				for at in ["position", "target", "anchor"]:
+					node.set(at, FIELD.position + (node.get(at) - old_field.position) / old_field.size * FIELD.size)
+			else:
+				node.position *= grow
+				node.target *= grow
+				node.anchor *= grow
+	if fit_modal.is_valid():
+		fit_modal.call()
 
 
 func _toast(text: String, secs := 4.5) -> void:
@@ -227,10 +268,14 @@ func _creature_at(p: Vector2, exclude: Creature = null) -> Creature:
 
 
 func _prop_at(p: Vector2) -> String:
+	var best := ""
+	var best_d := INF
 	for id in PROPS:
-		if p.distance_to(prop_pos[id] + Vector2(0, -22)) < PROPS[id][1]:
-			return id
-	return ""
+		var d := p.distance_to(prop_pos[id] + Vector2(0, -22))
+		if d < PROPS[id][1] and d < best_d:
+			best = id
+			best_d = d
+	return best
 
 
 func _family(mon: Dictionary) -> String:
@@ -529,10 +574,10 @@ func _end_day() -> void:
 func _draw() -> void:
 	Art.use_ink("overworld")
 	draw_rect(Rect2(0, 0, W, HORIZON), Themes.color("overworld", "sky"))
-	draw_circle(Vector2(W - 90.0, 110.0 * KY), 34.0, Themes.color("overworld", "sun"))
+	draw_circle(Vector2(W - 90.0, 100.0 if compact else 110.0 * KY), 34.0, Themes.color("overworld", "sun"))
 	for i in 3:
 		var cx := fposmod(t * (6.0 + i * 3.0) + i * 210.0 * K, W + 160.0) - 80.0
-		var cy := (95.0 + i * 38.0) * KY
+		var cy := 78.0 + i * 22.0 if compact else (95.0 + i * 38.0) * KY
 		for k in 3:
 			Art.blob(self, Vector2(cx + k * 22.0, cy - (6.0 if k == 1 else 0.0)), 24.0, 13.0, Themes.color("overworld", "cloud"), 0.0, TAU, 0.0)
 	Art.blob(self, Vector2(60, HORIZON + 15.0), 190.0, 90.0, Themes.color("overworld", "hill"), PI, TAU, 0.0)
@@ -557,6 +602,7 @@ func _draw_heap() -> void:
 	var heap: Dictionary = Themes.of("overworld", "heap")
 	var fill: Color = heap["fill"]
 	var foot := HEAP + Vector2(0, 30)
+	draw_set_transform(foot * (1.0 - HEAP_S), 0.0, Vector2(HEAP_S, HEAP_S))
 	var cone: bool = heap["shape"] == "cone"
 	var glow: Color = heap["glow"]
 	if glow.a > 0.0:
@@ -598,6 +644,7 @@ func _draw_heap() -> void:
 			Art.blob(self, eye, 13.0, 15.0, heap["eyes"])
 			draw_circle(eye + (pointer - eye).limit_length(260.0) / 260.0 * 6.0, 6.0, Art.INK)
 			draw_rect(Rect2(eye + Vector2(-14, -16), Vector2(28, 9)), fill)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _label_prop(ci: CanvasItem, id: String) -> void:
@@ -810,10 +857,12 @@ func _paint_fx(ci: Painter) -> void:
 		pos.x = clampf(pos.x, w / 2.0 + 6.0, W - 6.0 - w / 2.0)
 		Art.text(ci, pos, f["text"], 14, col, true, Color(0.1, 0.1, 0.12, col.a))
 	if toast_t > 0.0 and modal == null:
-		var lines: int = ThemeDB.fallback_font.get_multiline_string_size(toast, HORIZONTAL_ALIGNMENT_CENTER, W - 40.0, 15).y / 20.0
-		var box := Rect2(10, 62, W - 20.0, 22.0 * maxi(1, lines) + 14.0)
+		# On a short screen the size button shares this line.
+		var wide := W - (150.0 if ScreenSize.short(H) else 20.0)
+		var lines: int = ThemeDB.fallback_font.get_multiline_string_size(toast, HORIZONTAL_ALIGNMENT_CENTER, wide - 20.0, 15).y / 20.0
+		var box := Rect2(10, 62, wide, 22.0 * maxi(1, lines) + 14.0)
 		ci.draw_rect(box, Color(0.13, 0.12, 0.16, 0.9 * minf(1.0, toast_t * 2.0)))
-		ci.draw_multiline_string(ThemeDB.fallback_font, Vector2(20, 84), toast, HORIZONTAL_ALIGNMENT_CENTER, W - 40.0, 15, -1, Color(1, 1, 1, minf(1.0, toast_t * 2.0)))
+		ci.draw_multiline_string(ThemeDB.fallback_font, Vector2(20, 84), toast, HORIZONTAL_ALIGNMENT_CENTER, wide - 20.0, 15, -1, Color(1, 1, 1, minf(1.0, toast_t * 2.0)))
 	if night > 0.0:
 		var a := sin((2.0 - night) / 2.0 * PI)
 		ci.draw_rect(Rect2(0, 0, W, H), Color(0.06, 0.06, 0.16, a * 0.95))
@@ -828,6 +877,7 @@ func _close_modal() -> void:
 	if modal != null:
 		modal.queue_free()
 		modal = null
+		fit_modal = Callable()
 
 
 func _modal(title: String, color = null) -> VBoxContainer:
@@ -846,7 +896,15 @@ func _modal(title: String, color = null) -> VBoxContainer:
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 14)
-	panel.add_child(margin)
+	# A panel taller than the screen scrolls instead of running off it.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_child(scroll)
+	scroll.add_child(margin)
+	fit_modal = func(): scroll.custom_minimum_size.y = minf(margin.get_combined_minimum_size().y, H - 24.0)
+	margin.minimum_size_changed.connect(fit_modal)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	margin.add_child(box)
@@ -876,9 +934,55 @@ func _button(text: String, cb: Callable, parent: Node, disabled := false) -> But
 	b.text = text
 	b.disabled = disabled
 	b.custom_minimum_size.y = 50
+	b.mouse_filter = Control.MOUSE_FILTER_PASS  # so a drag on it can scroll
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
+
+
+## Two letters, small and large: the usual sign for size.
+func _draw_size_btn() -> void:
+	size_btn.draw_circle(Vector2(21, 21), 19.0, Color(0, 0, 0, 0.45))
+	Art.text(size_btn, Vector2(13, 28), "A", 14, Color.WHITE)
+	Art.text(size_btn, Vector2(26, 28), "A", 22, Color.WHITE)
+
+
+func _size_panel() -> void:
+	var box := _modal("Size")
+	var most := ScreenSize.limit()
+	if most <= 1.0:
+		_label("This screen has no spare room, so the game is already as big as it goes.", 16, null, box)
+		_button("Done", _close_modal, box)
+		return
+	var shown := _label("", 30, null, box)
+	shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	var slider := HSlider.new()
+	slider.min_value = 1.0
+	slider.max_value = most
+	slider.step = ScreenSize.STEP
+	slider.value = ScreenSize.current()
+	slider.custom_minimum_size.y = 56
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tell := func(v: float): shown.text = "%d%%" % roundi(v * 100.0)
+	tell.call(slider.value)
+	var held := [false]
+	slider.value_changed.connect(func(v: float):
+		tell.call(v)
+		if not held[0]:
+			ScreenSize.choose(v))
+	# Resize on letting go, or the slider would move away under the finger.
+	slider.drag_started.connect(func(): held[0] = true)
+	slider.drag_ended.connect(func(_changed: bool):
+		held[0] = false
+		ScreenSize.choose(slider.value))
+	_button("−", func(): slider.value -= ScreenSize.STEP, row).custom_minimum_size.x = 60
+	row.add_child(slider)
+	_button("+", func(): slider.value += ScreenSize.STEP, row).custom_minimum_size.x = 60
+	_label("Makes everything bigger, on this device only.", 14, DIM, box)
+	_button("Done", _close_modal, box)
 
 
 func _portrait(look: Dictionary, side := 120.0, pose := {}) -> Painter:
@@ -1230,6 +1334,8 @@ func _start_fair_game(mon: Dictionary, id: String) -> Control:
 		_:
 			game = HumGame.new()
 	add_child(game)
+	ThemeSwitcher.enter_game(true)
+	game.tree_exiting.connect(ThemeSwitcher.enter_game.bind(false))
 	game.start(mon, func(tier: int, summary: String):
 		var reward := Fair.finish(Game.state, mon, tier, Data.FAIR_GAMES[id]["stat"], Game.rng)
 		Game.save()
@@ -1431,6 +1537,7 @@ func _smoke() -> void:
 	await _shot("07_muted", 0.3)
 	Sfx.mute_btn.pressed.emit()
 	assert(Sfx.muted == was_muted and AudioServer.is_bus_mute(0) == was_muted)
+	await _smoke_size()
 	_end_day()
 	await _shot("08_night", 1.0)
 	await _shot("09_morning", 1.3)
@@ -1529,6 +1636,30 @@ func _smoke() -> void:
 	assert(Game.load_game())
 	print("smoke: OK")
 	get_tree().quit()
+
+
+## The slider resizes the game when let go, and nothing leaves the screen.
+func _smoke_size() -> void:
+	size_btn.pressed.emit()
+	var sliders := modal.find_children("", "HSlider", true, false)
+	assert(sliders.is_empty() == (ScreenSize.limit() <= 1.0))
+	if not sliders.is_empty():
+		var was := ScreenSize.current()
+		var slider: HSlider = sliders[0]
+		for v: float in [1.0, slider.max_value]:
+			slider.drag_started.emit()
+			slider.value = v
+			slider.drag_ended.emit(true)
+			await _shot("07_size_%d" % roundi(v * 100.0))
+			assert(is_equal_approx(get_tree().root.content_scale_factor, v))
+			var view := Rect2(Vector2.ZERO, get_viewport_rect().size)
+			assert(size.is_equal_approx(view.size), "the garden is larger than the screen")
+			for id in PROPS:
+				assert(view.has_point(prop_pos[id] + Vector2(0, 17)) and prop_pos[id].y < CARD_Y)
+				assert(_prop_at(prop_pos[id] + Vector2(0, -22)) == id)
+		slider.value = was
+		assert(is_equal_approx(ScreenSize.current(), was))
+	_close_modal()
 
 
 ## Every theme is well formed, a scope changes alone, and A/B flips both ways.

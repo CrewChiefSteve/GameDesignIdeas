@@ -44,7 +44,11 @@ func _gui_input(ev: InputEvent) -> void:
 
 
 func _ground() -> float:
-	return size.y - GROUND_FROM_BOTTOM
+	return size.y - (90.0 if ScreenSize.short(size.y) else GROUND_FROM_BOTTOM)
+
+
+func _top() -> float:
+	return 140.0 if ScreenSize.short(size.y) else TOP
 
 
 func _now_x() -> float:
@@ -53,7 +57,7 @@ func _now_x() -> float:
 
 ## Screen height of a note, 0 low .. 1 high.
 func _y(pitch: float) -> float:
-	return lerpf(_ground() - 120.0, TOP + 40.0, pitch)
+	return lerpf(_ground() - 120.0, _top() + 40.0, pitch)
 
 
 func _x(at: float) -> float:
@@ -66,8 +70,7 @@ func _process(d: float) -> void:
 		n["t"] -= d
 		n["pos"] += Vector2(-50.0, -30.0) * d
 	notes = notes.filter(func(n): return n["t"] > 0.0)
-	cont_btn.position = Vector2(40, size.y - 120.0)
-	cont_btn.size = Vector2(size.x - 80.0, 90)
+	ScreenSize.place_continue(cont_btn, size)
 	if countdown > 0.0:
 		countdown -= d
 		if countdown <= 0.0:
@@ -113,7 +116,7 @@ func _draw() -> void:
 	var ground := _ground()
 	draw_rect(Rect2(0, 0, size.x, ground), Themes.color("events", "stage_sky"))
 	for k in 24:
-		var star := Vector2(fposmod(k * 137.0, size.x), TOP + fposmod(k * 71.0, maxf(1.0, ground - TOP - 140.0)))
+		var star := Vector2(fposmod(k * 137.0, size.x), _top() + fposmod(k * 71.0, maxf(1.0, ground - _top() - 140.0)))
 		draw_circle(star, 1.5 + (k % 3) * 0.6, Color(1, 1, 1, 0.35 + 0.3 * sin(t * 2.0 + k)))
 	draw_rect(Rect2(0, ground, size.x, size.y - ground), Themes.color("events", "stage_ground"))
 	# The choir: a row of little critters swaying behind the soloist.
@@ -138,7 +141,7 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([upper[k], upper[k + 1], lower[k + 1], lower[k]]), ribbon)
 	draw_polyline(upper, Color(1, 1, 1, 0.8), 2.0, true)
 	draw_polyline(lower, Color(1, 1, 1, 0.8), 2.0, true)
-	draw_line(Vector2(_now_x(), TOP), Vector2(_now_x(), ground - 96.0), Color(1, 1, 1, 0.25), 2.0)
+	draw_line(Vector2(_now_x(), _top()), Vector2(_now_x(), ground - 96.0), Color(1, 1, 1, 0.25), 2.0)
 	# The soloist, its note, and the notes it has sung.
 	var foot := Vector2(_now_x(), ground + 10.0)
 	var humming := countdown <= 0.0 and not over
@@ -156,7 +159,7 @@ func _draw() -> void:
 	if humming and not sim.tuned:
 		Art.text(self, mine + Vector2(0, -28), "higher: hold" if sim.target_at(sim.time) > sim.pitch else "lower: let go", 13, Color.WHITE, true, Art.INK)
 	# Breath meter beside the soloist.
-	var meter := Rect2(18, TOP + 30.0, 20, ground - TOP - 150.0)
+	var meter := Rect2(18, _top() + 30.0, 20, ground - _top() - 150.0)
 	var frac := clampf(sim.breath / sim.breath_max, 0.0, 1.0)
 	draw_rect(meter, Color(0.2, 0.2, 0.25))
 	draw_rect(Rect2(meter.position.x, meter.end.y - meter.size.y * frac, meter.size.x, meter.size.y * frac), Color(0.5, 0.85, 1.0) if frac > 0.3 else Color(0.95, 0.4, 0.35))
@@ -176,10 +179,10 @@ func _draw() -> void:
 	draw_rect(bar, Art.INK, false, 2.0)
 	Art.text(self, Vector2(40, 100), "In tune: %d s" % sim.score(), 17, Color.WHITE, false)
 	if countdown > 0.0:
-		Art.text(self, Vector2(size.x / 2.0, TOP + 10.0), "Ready..." if countdown > 0.7 else "Go!", 40, Color.WHITE, true, Art.INK)
+		Art.text(self, Vector2(size.x / 2.0, _top() + 10.0), "Ready..." if countdown > 0.7 else "Go!", 40, Color.WHITE, true, Art.INK)
 	elif over:
 		var tier := sim.result()
-		Art.text(self, Vector2(size.x / 2.0, TOP + 10.0), "%s RESULT!" % Data.FAIR_RESULTS[tier].to_upper(), 38, Color(1.0, 0.9, 0.3) if tier > 0 else Color.WHITE, true, Art.INK)
-		Art.text(self, Vector2(size.x / 2.0, TOP + 48.0), "Out of breath after %d seconds in tune" % sim.score(), 16, Color.WHITE, true, Art.INK)
+		Art.text(self, Vector2(size.x / 2.0, _top() + 10.0), "%s RESULT!" % Data.FAIR_RESULTS[tier].to_upper(), 38, Color(1.0, 0.9, 0.3) if tier > 0 else Color.WHITE, true, Art.INK)
+		Art.text(self, Vector2(size.x / 2.0, _top() + 48.0), "Out of breath after %d seconds in tune" % sim.score(), 16, Color.WHITE, true, Art.INK)
 	if not over:
-		Art.text(self, Vector2(size.x / 2.0, size.y - 60.0), "Hold to hum higher, let go to hum lower", 15, Color.WHITE, true, Art.INK)
+		Art.text(self, Vector2(size.x / 2.0, size.y - (24.0 if ScreenSize.short(size.y) else 60.0)), "Hold to hum higher, let go to hum lower", 15, Color.WHITE, true, Art.INK)

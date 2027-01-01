@@ -15,6 +15,9 @@ var sides := {
 var active := "a"
 var flip_btn: Button
 var picker: PanelContainer
+var row: HBoxContainer
+var chips: BoxContainer
+var in_game := false
 var side_btns := {}
 var menus := {}
 var remember := true
@@ -112,15 +115,28 @@ func _chip(parent: Node, text: String, tip: String, cb: Callable) -> Button:
 	return b
 
 
+## Down the right edge, or in a line beside the size button on a short screen.
+func _place() -> void:
+	var tight := ScreenSize.short(get_viewport().get_visible_rect().size.y)
+	chips.vertical = not tight
+	row.offset_top = 164.0 if not tight else (122.0 if in_game else 58.0)
+	row.offset_right = -50.0 if tight and not in_game else -4.0
+
+
+## A fair game has a taller header than the garden, so the chips move below it.
+func enter_game(on: bool) -> void:
+	in_game = on
+	if row != null:
+		_place()
+
+
 func _build() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 11
 	add_child(layer)
-	var row := HBoxContainer.new()
+	row = HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	row.offset_top = 164.0
-	row.offset_right = -4.0
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(row)
 	picker = PanelContainer.new()
@@ -131,9 +147,12 @@ func _build() -> void:
 	back.set_content_margin_all(10)
 	picker.add_theme_stylebox_override("panel", back)
 	row.add_child(picker)
-	var chips := VBoxContainer.new()
+	chips = BoxContainer.new()
+	chips.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(chips)
+	get_viewport().size_changed.connect(_place)
+	_place()
 	flip_btn = _chip(chips, "A", "Flip between looks A and B", flip)
 	_chip(chips, "...", "Choose the themes", func(): picker.visible = not picker.visible)
 	var box := VBoxContainer.new()

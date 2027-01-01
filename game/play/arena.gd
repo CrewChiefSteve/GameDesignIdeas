@@ -3,8 +3,6 @@ extends Control
 ## Full-screen match playback. Steps a RaceSim or BrawlSim and animates what it reports.
 
 const PPU := 21.0  # race: pixels per track unit
-const LANE_Y := [520.0, 660.0]
-const BRAWL_Y := 640.0
 
 var sim
 var event := ""
@@ -33,6 +31,14 @@ var H := 960.0
 var OY := 0.0
 var DY := 0.0
 var BRAWL_X := [170.0, 370.0]
+# Heights that close up on a short screen (see _fit).
+var LANE_Y := [520.0, 660.0]
+var BRAWL_Y := 640.0
+var STANDS_Y := 300.0
+var PANEL_Y := 740.0
+var ROUND_Y := 230.0
+var TIP_Y := 200.0
+var WIN_Y := 330.0
 
 
 func _init() -> void:
@@ -54,17 +60,37 @@ func _btn(text: String, rect: Rect2, cb: Callable, font_size := 20) -> Button:
 func _fit() -> void:
 	W = maxf(540.0, size.x)
 	CX = W / 2.0
-	H = maxf(960.0, size.y)
-	DY = H - 960.0
+	H = maxf(ScreenSize.LEAST.y, size.y)
+	var tight := ScreenSize.short(H)
+	var brawl := event == "brawl"
+	DY = 0.0 if tight else H - 960.0
 	OY = DY / 2.0
+	PANEL_Y = 740.0 + DY
+	LANE_Y = [520.0, 660.0]
+	BRAWL_Y = 640.0
+	STANDS_Y = 330.0 if brawl else 300.0
+	ROUND_Y = 230.0
+	TIP_Y = 262.0 if brawl else 200.0
+	WIN_Y = 330.0 + OY
+	if tight:
+		# Stand everything on the button panel and drop the empty space.
+		PANEL_Y = H - (156.0 if brawl else 96.0)
+		var lanes := clampf((PANEL_Y - 230.0) / 2.0, 100.0, 140.0)
+		LANE_Y = [PANEL_Y - 48.0 - lanes, PANEL_Y - 48.0]
+		BRAWL_Y = PANEL_Y - 66.0
+		STANDS_Y = BRAWL_Y - 230.0 if brawl else LANE_Y[0] - 195.0
+		ROUND_Y = 176.0
+		TIP_Y = 202.0 if brawl else 172.0
+		# In a brawl the stance buttons are gone by then, which leaves a gap.
+		WIN_Y = PANEL_Y + 50.0 if brawl else H * 0.45
 	BRAWL_X = [CX - 100.0, CX + 100.0]
 	if cheer_btn != null:
 		for b: Button in [cheer_btn, cont_btn]:
-			b.position = Vector2(40.0, 820.0 + DY)
-			b.size.x = W - 80.0
+			b.position = Vector2(40.0, H - 84.0 if tight else 820.0 + DY)
+			b.size = Vector2(W - 80.0, 72.0 if tight else 110.0)
 		var x := CX - 230.0
 		for id in stance_btns:
-			stance_btns[id].position = Vector2(x, 750.0 + DY)
+			stance_btns[id].position = Vector2(x, H - 148.0 if tight else 750.0 + DY)
 			x += 156.0
 
 
@@ -85,7 +111,7 @@ func start(title_text: String, event_id: String, mon: Dictionary, opp: Dictionar
 			stance_btns[id] = b
 			x += 156.0
 	_fit()
-	_say(Vector2(CX, 300), "%s vs %s" % [mon["name"], opp["name"]], Color.WHITE, 26, 2.0)
+	_say(Vector2(CX, minf(300.0, H * 0.45)), "%s vs %s" % [mon["name"], opp["name"]], Color.WHITE, 26, 2.0)
 
 
 func _set_stance(id: String) -> void:
@@ -95,7 +121,7 @@ func _set_stance(id: String) -> void:
 
 
 func _gui_input(ev: InputEvent) -> void:
-	if ev is InputEventMouseButton and ev.pressed and ev.position.y < 740.0 + DY:
+	if ev is InputEventMouseButton and ev.pressed and ev.position.y < PANEL_Y:
 		cheer()
 
 
@@ -160,7 +186,7 @@ func _apply(ev: Dictionary) -> void:
 
 func _process(d: float) -> void:
 	t += d
-	if not is_equal_approx(maxf(540.0, size.x), W) or not is_equal_approx(maxf(960.0, size.y), H):
+	if not is_equal_approx(maxf(540.0, size.x), W) or not is_equal_approx(maxf(ScreenSize.LEAST.y, size.y), H):
 		_fit()
 	pulse = maxf(0.0, pulse - d)
 	shake = maxf(0.0, shake - d)
@@ -258,18 +284,18 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(0, 0, W, 64), Color(0.13, 0.12, 0.16))
 	Art.text(self, Vector2(CX, 40), title, 20, Color.WHITE)
-	draw_rect(Rect2(0, 740.0 + DY, W, 220), Color(0.13, 0.12, 0.16))
+	draw_rect(Rect2(0, PANEL_Y, W, 220), Color(0.13, 0.12, 0.16))
 	if over:
 		var won: bool = sim.winner == 0
-		Art.text(self, Vector2(CX, 330.0 + OY), "%s WINS!" % sim.c[sim.winner]["name"].to_upper(), 40, Color(1.0, 0.9, 0.3) if won else Color(1.0, 0.55, 0.5), true, Art.INK)
+		Art.text(self, Vector2(CX, WIN_Y), "%s WINS!" % sim.c[sim.winner]["name"].to_upper(), 40, Color(1.0, 0.9, 0.3) if won else Color(1.0, 0.55, 0.5), true, Art.INK)
 
 
 func _draw_race() -> void:
 	var focus := _focus()
 	var excited := 1.0 if over or absf(sim.pos[0] - sim.pos[1]) < 3.0 else 0.3
-	draw_rect(Rect2(-10, 300, W + 20.0, 90), Themes.color("events", "stands"))
-	_crowd(325.0, focus * PPU * 0.6, excited)
-	draw_rect(Rect2(-10, 385, W + 20.0, 370.0 + OY), Themes.color("events", "ground"))
+	draw_rect(Rect2(-10, STANDS_Y, W + 20.0, 90), Themes.color("events", "stands"))
+	_crowd(STANDS_Y + 25.0, focus * PPU * 0.6, excited)
+	draw_rect(Rect2(-10, STANDS_Y + 85.0, W + 20.0, PANEL_Y - OY - STANDS_Y - 70.0), Themes.color("events", "ground"))
 	for i in 2:
 		draw_rect(Rect2(-10, LANE_Y[i] - 62.0, W + 20.0, 78), Themes.color("events", "lane"))
 		draw_rect(Rect2(-10, LANE_Y[i] - 62.0, W + 20.0, 78), Themes.color("events", "lane_edge"), false, 3.0)
@@ -279,13 +305,13 @@ func _draw_race() -> void:
 			for i in 2:
 				draw_line(Vector2(x, LANE_Y[i] - 60.0), Vector2(x, LANE_Y[i] + 14.0), Color(1, 1, 1, 0.45), 2.0)
 		if u % 25 == 0 and u > 0 and u < 100:
-			Art.text(self, Vector2(x, 420), "%d" % u, 16, Color.WHITE, true, Art.INK)
+			Art.text(self, Vector2(x, LANE_Y[0] - 100.0), "%d" % u, 16, Color.WHITE, true, Art.INK)
 	var fx := CX + (RaceSim.LENGTH - focus) * PPU
 	if fx < W + 20.0:
-		for row in 30:
+		for row in int((LANE_Y[1] - LANE_Y[0] + 100.0) / 8.0):
 			for k in 2:
-				draw_rect(Rect2(fx + k * 8.0, 440.0 + row * 8.0, 8, 8), Color.WHITE if (row + k) % 2 == 0 else Art.INK)
-		Art.text(self, Vector2(fx + 8.0, 430), "FINISH", 16, Color.WHITE, true, Art.INK)
+				draw_rect(Rect2(fx + k * 8.0, LANE_Y[0] - 80.0 + row * 8.0, 8, 8), Color.WHITE if (row + k) % 2 == 0 else Art.INK)
+		Art.text(self, Vector2(fx + 8.0, LANE_Y[0] - 90.0), "FINISH", 16, Color.WHITE, true, Art.INK)
 	for i in 2:
 		var who: Dictionary = sim.c[i]
 		var x := _race_x(i)
@@ -307,15 +333,15 @@ func _draw_race() -> void:
 		draw_arc(Vector2(px, 110), 11.0, 0.0, TAU, 20, Art.INK, 2.5, true)
 		Art.text(self, Vector2(px, 92.0 if i == 0 else 145.0), sim.c[i]["name"], 13, Color.WHITE, true, Art.INK)
 	if not over:
-		Art.text(self, Vector2(CX, 200), "Tap the track or the button to cheer", 15, Color(1, 1, 1, 0.8), true, Art.INK)
+		Art.text(self, Vector2(CX, TIP_Y), "Tap the track or the button to cheer", 15, Color(1, 1, 1, 0.8), true, Art.INK)
 	if pulse > 0.0:
 		draw_arc(Vector2(_race_x(0), LANE_Y[0] - 40.0), 90.0 * (1.0 - pulse / 0.4) + 20.0, 0.0, TAU, 32, Color(1, 0.9, 0.3, pulse * 2.0), 4.0)
 
 
 func _draw_brawl() -> void:
-	draw_rect(Rect2(-10, 330, W + 20.0, 120), Themes.color("events", "stands"))
-	_crowd(360.0, 0.0, 1.0 if shake > 0.0 or over else 0.4)
-	draw_rect(Rect2(-10, 445, W + 20.0, 310.0 + OY), Themes.color("events", "ground"))
+	draw_rect(Rect2(-10, STANDS_Y, W + 20.0, 120), Themes.color("events", "stands"))
+	_crowd(STANDS_Y + 30.0, 0.0, 1.0 if shake > 0.0 or over else 0.4)
+	draw_rect(Rect2(-10, STANDS_Y + 115.0, W + 20.0, PANEL_Y - OY - STANDS_Y - 100.0), Themes.color("events", "ground"))
 	Art.blob(self, Vector2(CX, BRAWL_Y), 240.0, 70.0, Themes.color("events", "ring"), 0.0, TAU, 3.0)
 	Art.arc(self, Vector2(CX, BRAWL_Y), 150.0, 42.0, 0.0, TAU, Color(1, 1, 1, 0.5), 3.0)
 	for i in 2:
@@ -335,6 +361,6 @@ func _draw_brawl() -> void:
 		draw_rect(bar, Art.INK, false, 3.0)
 		Art.text(self, Vector2(BRAWL_X[i], 120), who["name"], 18, Color.WHITE, true, Art.INK)
 		Art.text(self, Vector2(BRAWL_X[i], 176), BrawlSim.STANCES[who["stance"]], 14, Color.WHITE, true, Art.INK)
-	Art.text(self, Vector2(CX, 230), "Round %d" % sim.round_no, 18, Color.WHITE, true, Art.INK)
+	Art.text(self, Vector2(CX, ROUND_Y), "Round %d" % sim.round_no, 18, Color.WHITE, true, Art.INK)
 	if not over:
-		Art.text(self, Vector2(CX, 262), "A cheer that lands makes the next hit certain", 14, Color(1, 1, 1, 0.8), true, Art.INK)
+		Art.text(self, Vector2(CX, TIP_Y), "A cheer that lands makes the next hit certain", 14, Color(1, 1, 1, 0.8), true, Art.INK)

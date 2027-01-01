@@ -38,7 +38,7 @@ func start(monster: Dictionary, on_done: Callable) -> void:
 
 
 func _ground() -> float:
-	return size.y - GROUND_FROM_BOTTOM
+	return size.y - (100.0 if ScreenSize.short(size.y) else GROUND_FROM_BOTTOM)
 
 
 ## Where the monster stands: it shuffles toward the side it leans.
@@ -73,8 +73,7 @@ func _process(d: float) -> void:
 		e["pos"] += e["vel"] * d
 		e["rot"] += e["spin"] * d
 	fallen = fallen.filter(func(e): return e["pos"].y < size.y + 60.0)
-	cont_btn.position = Vector2(40, size.y - 120.0)
-	cont_btn.size = Vector2(size.x - 80.0, 90)
+	ScreenSize.place_continue(cont_btn, size)
 	if countdown > 0.0:
 		countdown -= d
 		if countdown <= 0.0:
